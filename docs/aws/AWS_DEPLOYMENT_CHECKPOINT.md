@@ -128,7 +128,7 @@ This file is the resume point for every agent session working on the AWS backend
 ## CP-03 — Laravel Redis, PostgreSQL and runtime secrets integration
 
 - **Status:** **completed, committed, pushed** (2026-11-30). Branches: `feat/cp-03-runtime-config` in `battle-arena-api` and `battle-arena-infra`. **Not merged. Not deployed.**
-- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; `battle-arena-infra`: the commit that contains this update.
+- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; `battle-arena-infra` `f373723` — `chore(docker): align Redis prefixes and record CP-03 checkpoint`.
 - **Objective and scope:** correct production configuration for Upstash, Neon, secrets, S3 and Resend. No access to production values. No AWS resources created.
 - **Repository and files:**
   - `battle-arena-api` new: `app/Application/Config/ProductionRuntimeGuard.php`, `tests/Unit/Config/ProductionRuntimeGuardTest.php`.
@@ -259,4 +259,4 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | Housekeeping | Superseded `feat/pvp-feature-gate` branches deleted; no open PRs for that name. |
 | 2026-11-30 | Merge | CP-01+CP-02 merged to `main` (API and infra PR #3). |
 | 2026-11-30 | Handover | Cursor takeover; workspace checkpoint rule added; D4 decided; CP-03 not started. |
-| 2026-11-30 | CP-03 | Runtime config (Neon/Redis/S3/Resend/SSM guard), Symfony advisories cleared, local Compose preserved. **638** tests, PHPStan clean, E2E 26/27. Committed and pushed on `feat/cp-03-runtime-config` (API `d118ebf`). Not merged/deployed. CP-04 not started. |
+| 2026-11-30 | CP-03 | Runtime config (Neon/Redis/S3/Resend/SSM guard), Symfony advisories cleared, local Compose preserved. **638** tests, PHPStan clean, E2E 26/27. Committed and pushed on `feat/cp-03-runtime-config` (API `d118ebf`, infra `f373723`). Not merged/deployed. CP-04 not started. |
