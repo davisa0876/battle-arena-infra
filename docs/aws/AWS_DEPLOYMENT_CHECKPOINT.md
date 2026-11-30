@@ -102,7 +102,7 @@ This file is the resume point for every Claude Code session working on the AWS b
 ## CP-01 — PvP feature gate enforcement
 
 - **Status:** completed and committed (2026-11-30). Branch `feat/cp-01-pvp-gate` in both repositories; merge to `main` pending.
-- **Commits:** `battle-arena-api` `91f4a67` — `feat(pvp): enforce server-side PvP feature gate`; `battle-arena-infra`: the commit that contains this update. Ignore the superseded `feat/pvp-feature-gate` branches (do not merge them).
+- **Commits:** `battle-arena-api` `91f4a67` — `feat(pvp): enforce server-side PvP feature gate`; `battle-arena-infra`: the commit that contains this update. The superseded `feat/pvp-feature-gate` branches were deleted (2026-11-30) after confirming nothing was lost.
 - **Objective and scope:** make PvP unreachable when its flag is off. Default off; local environment on. No game-rule changes.
 - **Repository and files:**
   - `battle-arena-api` new: `app/Application/Pvp/PvpFeatureGate.php`, `app/Http/Middleware/EnsurePvpEnabled.php`, `tests/Feature/Pvp/PvpFeatureGateTest.php`, `tests/Support/EnablesPvp.php`.
@@ -272,3 +272,4 @@ This file is the resume point for every Claude Code session working on the AWS b
 | 2026-11-30 | CP-00 | Audit completed; this checkpoint document created. Nothing committed. |
 | 2026-11-30 | CP-01 | PvP gate implemented and verified; committed and pushed on `feat/cp-01-pvp-gate`. Nothing deployed. |
 | 2026-11-30 | CP-02 | Bref packages, SAM definition, docs switch, proxy and CORS settings. Validated locally; committed and pushed on `feat/cp-02-serverless`. Not deployed. |
+| 2026-11-30 | Housekeeping | Superseded `feat/pvp-feature-gate` branches deleted locally and on GitHub; no pull requests were open. Current branches and history scanned: no production credentials or private identifiers found. |
