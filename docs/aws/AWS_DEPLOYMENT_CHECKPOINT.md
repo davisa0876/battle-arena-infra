@@ -128,7 +128,7 @@ This file is the resume point for every agent session working on the AWS backend
 ## CP-03 — Laravel Redis, PostgreSQL and runtime secrets integration
 
 - **Status:** **completed + corrective review, committed, pushed** (2026-11-30). Branches: `feat/cp-03-runtime-config` in `battle-arena-api` and `battle-arena-infra`. **Not merged. Not deployed.**
-- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; corrective `4d29cb5` — `fix(serverless): harden ProductionRuntimeGuard for Lambda credentials`. `battle-arena-infra` `f373723` / `b0d7a11` (CP-03 base); corrective checkpoint update in this branch tip.
+- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; corrective `4d29cb5` — `fix(serverless): harden ProductionRuntimeGuard for Lambda credentials`. `battle-arena-infra` `f373723` / `b0d7a11` (CP-03 base); corrective `9f7afdb` — `docs(aws): record CP-03 ProductionRuntimeGuard corrective review`.
 - **Objective and scope:** correct production configuration for Upstash, Neon, secrets, S3 and Resend. No access to production values. No AWS resources created.
 - **Repository and files:**
   - `battle-arena-api` new: `app/Application/Config/ProductionRuntimeGuard.php`, `tests/Unit/Config/ProductionRuntimeGuardTest.php`.
@@ -261,4 +261,4 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | Merge | CP-01+CP-02 merged to `main` (API and infra PR #3). |
 | 2026-11-30 | Handover | Cursor takeover; workspace checkpoint rule added; D4 decided; CP-03 not started. |
 | 2026-11-30 | CP-03 | Runtime config (Neon/Redis/S3/Resend/SSM guard), Symfony advisories cleared, local Compose preserved. **638** tests, PHPStan clean, E2E 26/27. Committed and pushed on `feat/cp-03-runtime-config` (API `d118ebf`, infra `f373723`). Not merged/deployed. CP-04 not started. |
-| 2026-11-30 | CP-03 corrective | ProductionRuntimeGuard: SDK default S3 credential chain (keep RustFS keys), reject empty secrets, `BATTLE_ARENA_RUNTIME=migrate`, TLS after URL parse. **645** tests, PHPStan clean, composer audit 0, E2E 26/27. API `4d29cb5` committed and pushed. Not merged/deployed. CP-04 not started. |
+| 2026-11-30 | CP-03 corrective | ProductionRuntimeGuard: SDK default S3 credential chain (keep RustFS keys), reject empty secrets, `BATTLE_ARENA_RUNTIME=migrate`, TLS after URL parse. **645** tests, PHPStan clean, composer audit 0, E2E 26/27. API `4d29cb5`, infra `9f7afdb` committed and pushed. Not merged/deployed. CP-04 not started. |
