@@ -84,6 +84,9 @@ x-api-environment: &api-environment
   REDIS_PORT: "6379"
   REDIS_DB: "0"
   REDIS_CACHE_DB: "0"
+  # Match production ACL prefixes (Audit §4) so local Redis key shapes stay aligned.
+  REDIS_PREFIX: "battle-arena:laravel:"
+  CACHE_PREFIX: "cache:"
   CACHE_STORE: redis
   SESSION_DRIVER: redis
   # No long-running worker on Lambda; gameplay dispatches no queued jobs.
