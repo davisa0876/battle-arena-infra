@@ -29,7 +29,7 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-01 | PvP feature gate enforcement | **completed, merged** | CP-00 |
 | CP-02 | Laravel Bref and serverless configuration | **completed, merged** (includes CP-01) | CP-01 |
 | CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
-| CP-04 | Node.js Realtime Lambda production readiness | **completed** (not committed) | CP-00 |
+| CP-04 | Node.js Realtime Lambda production readiness | **completed, pushed** (not merged) | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | pending | CP-03, CP-04 |
 | CP-06 | Production artifact builds and validation | pending | CP-02, CP-03, CP-04 |
 | CP-07 | AWS deployment and CI/CD | pending | CP-05, CP-06 |
@@ -194,7 +194,6 @@ This file is the resume point for every agent session working on the AWS backend
   | E2E `node scripts/e2e-smoke.mjs` | **27/27**, 0 known, 0 failed |
 
 - **Remaining issues / blockers:**
-  - CP-04 not committed (owner approval required).
   - Client heartbeat within API Gateway 10-minute idle limit still unverified in production (Audit §6.3).
   - Redis ACLs not applied (CP-05); must include `+eval` and presence expiry key.
   - APP_KEY + Resend SecureStrings still pending (owner).
