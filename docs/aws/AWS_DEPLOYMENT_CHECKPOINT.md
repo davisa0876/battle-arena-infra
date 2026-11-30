@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-11-30 · **Next checkpoint:** CP-02 (pending)
+**Last updated:** 2026-11-30 · **Next checkpoint:** CP-03 (pending)
 
 This file is the resume point for every Claude Code session working on the AWS backend deployment.
 
@@ -26,8 +26,8 @@ This file is the resume point for every Claude Code session working on the AWS b
 |---|---|---|---|
 | CP-00 | Technical audit | **completed** | — |
 | CP-01 | PvP feature gate enforcement | **completed and committed** | CP-00 |
-| CP-02 | Laravel Bref and serverless configuration | **pending (next)** | CP-01 |
-| CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | pending | CP-02 |
+| CP-02 | Laravel Bref and serverless configuration | **completed and committed** | CP-01 |
+| CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **pending (next)** | CP-02 |
 | CP-04 | Node.js Realtime Lambda production readiness | pending | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | pending | CP-03, CP-04 |
 | CP-06 | Production artifact builds and validation | pending | CP-02, CP-03, CP-04 |
@@ -63,6 +63,8 @@ This file is the resume point for every Claude Code session working on the AWS b
 - The local environment (`docker compose up -d --build`) must keep working; changes are configuration-driven.
 - The persistent WebSocket server (`battle-arena-realtime/src/index.ts`) must remain functional locally.
 - PvP must not be enabled in production: leave `GAME_FEATURE_PVP` unset or `false`.
+- Decided (D6): AWS SAM with Bref v3, defined only in `battle-arena-api`; no paid deployment platform.
+- Decided (D7): API docs on locally, off by default in production (`API_DOCS_ENABLED`).
 - Decided (D1): `game.features.pvp` is the master PvP switch; closed responses are HTTP 403 `PVP_DISABLED`.
 
 ### Owner decisions still open
@@ -73,14 +75,12 @@ This file is the resume point for every Claude Code session working on the AWS b
 | D3 | API routing: `/api/*` and `/sanctum/*` through the existing CloudFront distribution (no new cost; recommended) or custom domains | CP-07 / CP-08 |
 | D4 | Production mail provider | CP-03 |
 | D5 | Container image or zip packaging | CP-06 |
-| D6 | Deployment tool (for example Serverless Framework, SAM or CDK), free to use | CP-02 |
-| D7 | Public access to Swagger (`/api/swagger.json`, `/api/documentation`) | CP-02 |
 
 ### Standard test commands (from `battle-arena-infra`, Docker running)
 
 | Check | Command | Last known result |
 |---|---|---|
-| API tests | `docker compose exec api php artisan test` | 618 passed (2026-11-30) |
+| API tests | `docker compose exec api php artisan test` | 633 passed (2026-11-30, CP-02) |
 | API static analysis | `docker compose exec api vendor/bin/phpstan analyse --memory-limit=1G` | clean (2026-11-30) |
 | Realtime | in `../battle-arena-realtime`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | 45 passed (2026-11-27) |
 | End to end | `node scripts/e2e-smoke.mjs` | 26/27, 1 known issue (2026-11-30) |
@@ -142,15 +142,42 @@ This file is the resume point for every Claude Code session working on the AWS b
 
 ## CP-02 — Laravel Bref and serverless configuration
 
-- **Status:** pending.
+- **Status:** completed and committed (2026-11-30). Branch `feat/cp-02-serverless` in both repositories, built on `feat/cp-01-pvp-gate` (CP-01 was not yet merged); merge to `main` pending.
+- **Commits:** `battle-arena-api` `3a8f5b5` — `feat(serverless): add Bref and AWS SAM deployment definition`; `battle-arena-infra`: the commit that contains this update.
 - **Objective and scope:** make the API deployable as Lambda functions. No deployment.
-- **Repository and files:** `battle-arena-api`: `composer.json`/`composer.lock`, new deployment definition, `config/cors.php`, `routes/swagger.php`, `config/l5-swagger.php`, `config/logging.php`. `battle-arena-infra`: `docker/api/Dockerfile` (stop injecting Bref once it is in `composer.json`).
-- **Technical decisions:** HTTP (FPM), console and a separate migration function or invocation (D6, D7 open). Ref: Audit §6.1.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** add `bref/bref`, `bref/laravel-bridge`, `bref/secrets-loader`; IAM definitions; function timeout below 30 s; CORS preflight cost; client IP and trusted proxy behaviour; EventBridge schedule **not created** while turn timeouts are off.
-- **Acceptance criteria:** packages locked; local image builds from `composer.json`; definition validates locally without credentials; tests and e2e pass.
-- **Next action:** after CP-01.
+- **Repository and files:**
+  - `battle-arena-api` new: `template.yaml`, `samconfig.toml`, `scripts/build-lambda.sh`, `php/conf.d/battle-arena.ini`, `config/{bref,trustedproxy}.php`, `app/Http/Middleware/{UseLambdaSourceIp,EnsureApiDocsEnabled}.php`, `docs/AWS_SERVERLESS.md`, `tests/Unit/Config/SamTemplateTest.php`, `tests/Feature/ServerlessHttpTest.php`.
+  - `battle-arena-api` changed: `composer.json`, `composer.lock`, `bootstrap/app.php`, `config/{app,cors,l5-swagger}.php`, `routes/swagger.php`, `.env.example`, `.gitignore`.
+  - `battle-arena-infra`: `docker/api/Dockerfile`, `compose.yaml`, `README.md`; removed `docker/api/php/conf.d/battle-arena.ini` (now in the API repository).
+- **Technical decisions:**
+  - Locked: `bref/bref` 3.0.17, `bref/laravel-bridge` 3.1.8, `bref/secrets-loader` 1.3.0 (18 packages added, none changed). PHP 8.4, Laravel 13.
+  - Zip package with Bref `php-84` and GD layers, x86_64. This is a provisional answer to D5; confirm in CP-06.
+  - Three functions: `api` (28 s), `console`, `migrate`; one explicit least-privilege role each; migrator URL reachable only by `migrate`.
+  - Secrets: SSM parameter names are template parameters (no values or names committed), resolved by `bref-ssm:`.
+  - 7-day log groups; HTTP API throttling 10 req/s, burst 20; no access logs; no schedule.
+  - Client IP from the API Gateway request context. Without `config/trustedproxy.php` the Bref bridge would trust every address (spoofable rate limiting).
+  - Bridge route `/signed-upload-url` disabled. CORS stays in Laravel; `CORS_MAX_AGE` 7200 in the template.
+- **Implementation summary:** details in `battle-arena-api/docs/AWS_SERVERLESS.md`. The local image now installs Bref from the lock file.
+- **Tests and results:**
+
+  | Check | CP-01 baseline | CP-02 |
+  |---|---|---|
+  | API tests | 618 passed | **633 passed** (15 new) |
+  | PHPStan | clean | clean |
+  | E2E | 26/27, 1 known issue | **26/27, same issue, 0 failed** |
+  | `sam validate --lint` (SAM CLI 1.174.1) and `cfn-lint` | — | pass, no credentials |
+  | Package (`--no-dev`) on a read-only Lambda image with the runtime emulator | — | migrations run (SQLite stand-in); health and rules 200; docs, Telescope and upload route 404; about 140 MB unzipped |
+  | Build guard with a planted `.env` file | — | build refused |
+
+  No regressions. Existing failure: invitation hint schema (CP-04). `composer audit` reports 5 advisories in existing `symfony/http-kernel`, `symfony/mailer` and `symfony/routing` (not introduced here, not updated).
+- **Remaining issues / blockers:**
+  - The template is not deployable end to end: Redis, cache, session, database, storage and mail settings belong to CP-03.
+  - Update the three Symfony packages before any deployment (owner approval; run the tests).
+  - GD layer version was read from the public list, not tested against that exact layer.
+  - `bref-ssm:` resolution and IAM policies are untested without AWS.
+  - Behind CloudFront the client IP is the edge address (CP-08).
+- **Acceptance criteria:** met (packages locked; local image builds from `composer.json`; template validates without credentials; tests and e2e pass).
+- **Next action:** merge the `feat/cp-02-serverless` pull requests (they include CP-01); then CP-03.
 
 ## CP-03 — Laravel Redis, PostgreSQL and runtime secrets integration
 
@@ -244,3 +271,4 @@ This file is the resume point for every Claude Code session working on the AWS b
 |---|---|---|
 | 2026-11-30 | CP-00 | Audit completed; this checkpoint document created. Nothing committed. |
 | 2026-11-30 | CP-01 | PvP gate implemented and verified; committed and pushed on `feat/cp-01-pvp-gate`. Nothing deployed. |
+| 2026-11-30 | CP-02 | Bref packages, SAM definition, docs switch, proxy and CORS settings. Validated locally; committed and pushed on `feat/cp-02-serverless`. Not deployed. |

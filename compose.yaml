@@ -45,6 +45,8 @@ x-api-source: &api-source
   - ../battle-arena-api/tests:/var/task/tests
   - ../battle-arena-api/artisan:/var/task/artisan
   - ../battle-arena-api/phpunit.xml:/var/task/phpunit.xml
+  # Read by tests only (deployment definition checks).
+  - ../battle-arena-api/template.yaml:/var/task/template.yaml:ro
   # Local-only conveniences (never part of a Lambda artifact): tests read .env, PHPUnit caches results.
   - ../battle-arena-api/.env:/var/task/.env:ro
   - ../battle-arena-api/.phpunit.result.cache:/var/task/.phpunit.result.cache
@@ -233,8 +235,6 @@ services:
       context: ../battle-arena-api
       dockerfile: ../battle-arena-infra/docker/api/Dockerfile
       target: fpm
-      additional_contexts:
-        lambda: ./docker/api
     mem_limit: 1024m
     env_file:
       # APP_KEY, feature switches and other values from the API's own .env.
@@ -264,8 +264,6 @@ services:
       context: ../battle-arena-api
       dockerfile: ../battle-arena-infra/docker/api/Dockerfile
       target: console
-      additional_contexts:
-        lambda: ./docker/api
     mem_limit: 1024m
     env_file:
       - ../battle-arena-api/.env

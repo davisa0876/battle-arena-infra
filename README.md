@@ -277,7 +277,7 @@ Then `docker compose up -d`, point Expo at `http://<your-LAN-IP>:8000`, allow TC
 
 | Item | Status |
 |---|---|
-| `bref/bref ^3.0.16` + `bref/laravel-bridge ^3.1` added to `battle-arena-api/composer.json` (today the image adds them; bridge 2.x does not support Laravel 13) | Open |
+| Bref packages locked in `battle-arena-api/composer.json`; SAM definition in that repository (`docs/AWS_SERVERLESS.md`) | Done (CP-02) |
 | S3 disks pass `AWS_SESSION_TOKEN` (Lambda role credentials) | Done in the API |
 | Swagger spec read from the package (`base_path('storage/api-docs')`) | Done in the API |
 | `telescope:prune` only scheduled when Telescope is installed | Done in the API |
