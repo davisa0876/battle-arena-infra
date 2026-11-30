@@ -45,10 +45,11 @@ RUN rm -rf .env .env.* .github .cursor node_modules vendor NUL .aws-build .aws-s
          && composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts \
               --optimize-autoloader --classmap-authoritative; \
        fi \
-    && export APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= APP_ENV=production \
+    && export APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= APP_ENV=production PRODUCTION_RUNTIME_GUARD=false \
     && php artisan package:discover --ansi \
     && php artisan route:cache \
-    && php artisan event:cache
+    && php artisan event:cache \
+    && rm -f bootstrap/cache/config.php
 
 # ---------------------------------------------------------------------------
 # GD is not part of the Bref core runtime; the avatar pipeline needs it.
