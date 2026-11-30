@@ -306,6 +306,10 @@ services:
       WS_TICKET_TTL_SECONDS: ${WS_TICKET_TTL_SECONDS:-30}
       WS_ROOM_GRANT_REDIS_PREFIX: ${WS_ROOM_GRANT_REDIS_PREFIX:-battle-arena:ws-room-grant:}
       WS_REGISTRY_PREFIX: "battle-arena:ws-registry:"
+      PRESENCE_ONLINE_SET_KEY: battle-arena:presence:online
+      PRESENCE_CONN_HASH_KEY: battle-arena:presence:conns
+      PRESENCE_EXPIRY_ZSET_KEY: battle-arena:presence:expiry
+      PRESENCE_TTL_SECONDS: "7260"
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173}
       WS_ALLOW_MISSING_ORIGIN: "true"
       WS_MAX_ROOMS_PER_CONNECTION: "5"

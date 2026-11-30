@@ -586,13 +586,17 @@ await check("Private room invitation: targeted hints to invitee and host, declin
   return `room after decline: ${status ?? "n/a"}`;
 });
 
-await checkKnownIssue(
-  "Decline hint reaches the host socket",
-  "Laravel adds `status` to pvp.invitation.changed on accept/decline/cancel; the realtime strict schema only allows invitation_id, so these hints are dropped",
-  async () => {
-    await rt.web.waitFor((f) => f.type === "pvp.invitation.changed" && f.payload.invitation_id === declinedInvitationId, 5_000, "decline hint");
-  },
-);
+await check("Decline hint reaches the host socket (includes Laravel status field)", async () => {
+  await rt.web.waitFor(
+    (f) =>
+      f.type === "pvp.invitation.changed" &&
+      f.payload.invitation_id === declinedInvitationId &&
+      typeof f.payload.status === "string",
+    5_000,
+    "decline hint",
+  );
+  return `status delivered for ${declinedInvitationId}`;
+});
 
 await check("PvP room: invite, accept, grants, selection, ready -> battle (web vs Expo)", async () => {
   ({ roomId, battleId } = await setupBattle(web, mobile, rt.web, rt.mobile, ownedWeb, ownedMobile));
