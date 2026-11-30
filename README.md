@@ -204,6 +204,10 @@ cd battle-arena-web
 npm run dev -- --port 5173      # http://localhost:5173 — already allowed by CORS, Sanctum and the WebSocket origin list
 ```
 
+### PvP switch
+
+`GAME_FEATURE_PVP` is the server-side master switch for PvP (HTTP routes, services, scheduler adjudication and realtime hints). The API default is **off**, which is the production setting; this Compose environment sets it to **true**. To check the closed behaviour, set `GAME_FEATURE_PVP=false` in `battle-arena-infra/.env` and run `docker compose up -d api console`: PvP endpoints answer `403 PVP_DISABLED`.
+
 ### Turn-timeout scenario
 
 `PVP_TURN_TIMEOUT_SECONDS` comes from `battle-arena-api/.env` (300 s). To watch the scheduler end a turn on its own, temporarily set e.g. `45`, run `docker compose up -d api console` and `node scripts/e2e-smoke.mjs --turn-timeout`, then restore the value.
@@ -294,7 +298,7 @@ Then `docker compose up -d`, point Expo at `http://<your-LAN-IP>:8000`, allow TC
 | Laravel hot reload | A controller change was served by the next request without restart |
 | Existing data | 541-creature catalog, existing users and 4 existing avatars served through the new stack |
 
-The e2e script covers: Lambda/Bref runtime and read-only/unprivileged containers; no Redis Pub/Sub subscribers; health/readiness; web cookie session and Expo bearer registration, logout/login, 401 for guests; verification email; avatar upload to S3 and binary download; catalog and unchanged feature flags; starter, cross-user 403; PvE battle with XP; WebSocket ticket auth, reused-ticket (401) and foreign-Origin (403) rejection; presence; private room invite/decline/accept, grants, selection, ready; every battle action hinting both sockets; reconnect with new ticket + grant; forfeit; turn deadline set/cleared; logout clearing presence; CloudFront-style caching and SPA fallback of the web build.
+The e2e script covers: Lambda/Bref runtime and read-only/unprivileged containers; no Redis Pub/Sub subscribers; health/readiness; web cookie session and Expo bearer registration, logout/login, 401 for guests; verification email; avatar upload to S3 and binary download; catalog and game rules (PvP enabled locally); starter, cross-user 403; PvE battle with XP; WebSocket ticket auth, reused-ticket (401) and foreign-Origin (403) rejection; presence; private room invite/decline/accept, grants, selection, ready; every battle action hinting both sockets; reconnect with new ticket + grant; forfeit; turn deadline set/cleared; logout clearing presence; CloudFront-style caching and SPA fallback of the web build.
 
 ## Troubleshooting
 

@@ -477,12 +477,12 @@ await check("Profile image upload (multipart) and binary download", async () => 
   return `${kind}, ${bytes.length} bytes, ${res.headers.get("content-type")}`;
 });
 
-await check("Creature catalog and game rules (feature flags unchanged)", async () => {
+await check("Creature catalog and game rules (PvP enabled locally)", async () => {
   const list = await web.call("GET", "/api/creatures?per_page=5");
   assert(list.data.data.length > 0, "empty catalog — run creatures:import");
   const rules = await web.call("GET", "/api/game/rules");
   const features = rules.data.data?.features ?? rules.data.features;
-  assert(features.pvp === false, "features.pvp must stay false");
+  assert(features.pvp === true, "features.pvp must be true locally (GAME_FEATURE_PVP in compose.yaml)");
   return `${list.data.meta?.total ?? list.data.data.length} creatures; pve=${features.pve} pvp=${features.pvp}`;
 });
 

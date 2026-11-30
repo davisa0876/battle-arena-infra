@@ -109,6 +109,8 @@ x-api-environment: &api-environment
   MAIL_SCHEME: "null"
   MAIL_FROM_ADDRESS: hello@battlearena.local
   MAIL_FROM_NAME: Battle Arena
+  # Master PvP switch (off by default in the API and in production). On locally for development and tests.
+  GAME_FEATURE_PVP: ${GAME_FEATURE_PVP:-true}
   # WebSocket ticket contract shared with the realtime function.
   PUBLIC_WS_URL: ${PUBLIC_WS_URL:-ws://localhost:3001/ws}
   WS_TICKET_REDIS_PREFIX: ${WS_TICKET_REDIS_PREFIX:-battle-arena:ws-ticket:}
