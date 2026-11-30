@@ -158,7 +158,8 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-04 — Node.js Realtime Lambda production readiness
 
-- **Status:** **completed** (2026-11-30). Branches: `feat/cp-04-realtime-lambda` in `battle-arena-realtime` and `battle-arena-infra`. **Not committed. Not pushed. Not merged. Not deployed.**
+- **Status:** **completed, committed, pushed** (2026-11-30). Branches: `feat/cp-04-realtime-lambda` in `battle-arena-realtime` and `battle-arena-infra`. **Not merged. Not deployed.**
+- **Commits:** `battle-arena-realtime` `d660bbf` — `feat(serverless): harden realtime Lambda for production readiness`; `battle-arena-infra` `4c891f8` — `docs(aws): record CP-04 realtime Lambda readiness`.
 - **Objective and scope:** make the existing Lambda adapter deployable. No deployment. Audit §6.3. Decision D2 applied.
 - **Pre-flight:** verified CP-03 merged on both remotes (`de5db88` / `24b482b`); fast-forwarded local `main`; preserved unrelated locals (`NUL` in API, untracked web infra doc in infra); created CP-04 branches from synced tips.
 - **Repository and files:**
@@ -199,7 +200,8 @@ This file is the resume point for every agent session working on the AWS backend
   - APP_KEY + Resend SecureStrings still pending (owner).
   - No AWS deploy (CP-07).
 - **Acceptance criteria:** met (lint/typecheck/tests/build/SAM/e2e; Compose Lambda path works; persistent server tests still pass via integration suite).
-- **Next action:** owner commit/push when ready; then CP-05 when explicitly requested. **Do not start CP-05 in this session.**
+- **State:** CP-04 **committed and pushed** on `feat/cp-04-realtime-lambda`. **Not merged. Not deployed.**
+- **Next action:** owner merge when ready; then CP-05 when explicitly requested.
 
 ## CP-05 — Production Redis ACLs and compatibility testing
 
@@ -277,4 +279,4 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | CP-03 | Runtime config (Neon/Redis/S3/Resend/SSM guard), Symfony advisories cleared, local Compose preserved. **638** tests, PHPStan clean, E2E 26/27. Committed and pushed on `feat/cp-03-runtime-config` (API `d118ebf`, infra `f373723`). Not merged/deployed. CP-04 not started. |
 | 2026-11-30 | CP-03 corrective | ProductionRuntimeGuard: SDK default S3 credential chain (keep RustFS keys), reject empty secrets, `BATTLE_ARENA_RUNTIME=migrate`, TLS after URL parse. **645** tests, PHPStan clean, composer audit 0, E2E 26/27. API `4d29cb5`, infra `9f7afdb` committed and pushed. Not merged/deployed. CP-04 not started. |
 | 2026-11-30 | Merge | CP-03 merged to `main` (API and infra PR #5 → `de5db88` / `24b482b`). |
-| 2026-11-30 | CP-04 | Realtime Lambda production readiness (SSM Redis secret, TLS/timeouts, atomic limits/presence, invitation `status`, SAM). D2 decided. **57** realtime tests; SAM validate pass; **E2E 27/27**. Uncommitted on `feat/cp-04-realtime-lambda`. CP-05 not started. |
+| 2026-11-30 | CP-04 | Realtime Lambda production readiness (SSM Redis secret, TLS/timeouts, atomic limits/presence, invitation `status`, SAM). D2 decided. **57** realtime tests; SAM validate pass; **E2E 27/27**. Committed and pushed on `feat/cp-04-realtime-lambda` (realtime `d660bbf`, infra `4c891f8`). Not merged/deployed. CP-05 not started. |
