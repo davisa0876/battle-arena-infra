@@ -159,7 +159,7 @@ This file is the resume point for every agent session working on the AWS backend
 ## CP-04 — Node.js Realtime Lambda production readiness
 
 - **Status:** **completed, committed, pushed** (2026-11-30). Branches: `feat/cp-04-realtime-lambda` in `battle-arena-realtime` and `battle-arena-infra`. **Not merged. Not deployed.**
-- **Commits:** `battle-arena-realtime` `d660bbf` — `feat(serverless): harden realtime Lambda for production readiness`; `battle-arena-infra` `4c891f8` — `docs(aws): record CP-04 realtime Lambda readiness`.
+- **Commits:** `battle-arena-realtime` `d660bbf` — `feat(serverless): harden realtime Lambda for production readiness`. `battle-arena-infra` `4c891f8` (checkpoint/compose/e2e/Dockerfile), follow-ups `06d1c30` / `df51304` (commit hashes + status).
 - **Objective and scope:** make the existing Lambda adapter deployable. No deployment. Audit §6.3. Decision D2 applied.
 - **Pre-flight:** verified CP-03 merged on both remotes (`de5db88` / `24b482b`); fast-forwarded local `main`; preserved unrelated locals (`NUL` in API, untracked web infra doc in infra); created CP-04 branches from synced tips.
 - **Repository and files:**
