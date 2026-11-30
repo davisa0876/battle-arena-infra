@@ -28,7 +28,7 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-00 | Technical audit | **completed** | — |
 | CP-01 | PvP feature gate enforcement | **completed, merged** | CP-00 |
 | CP-02 | Laravel Bref and serverless configuration | **completed, merged** (includes CP-01) | CP-01 |
-| CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, committed, pushed** (not merged) | CP-02 |
+| CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed + corrective review, committed, pushed** (not merged) | CP-02 |
 | CP-04 | Node.js Realtime Lambda production readiness | **pending (next)** | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | pending | CP-03, CP-04 |
 | CP-06 | Production artifact builds and validation | pending | CP-02, CP-03, CP-04 |
@@ -87,11 +87,11 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Check | Command | Last known result |
 |---|---|---|
-| API tests | `docker compose exec api php artisan test` | **638 passed** (2026-11-30, CP-03) |
-| API static analysis | `docker compose exec api vendor/bin/phpstan analyse --memory-limit=1G` | clean (2026-11-30) |
+| API tests | `docker compose exec api php artisan test` | **645 passed** (2026-11-30, CP-03 corrective) |
+| API static analysis | `docker compose exec api vendor/bin/phpstan analyse --memory-limit=1G` | clean (2026-11-30, CP-03 corrective) |
 | Realtime | in `../battle-arena-realtime`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | 45 passed (2026-11-27) |
-| End to end | `node scripts/e2e-smoke.mjs` | 26/27, 1 known issue (2026-11-30) |
-| Composer audit | `composer audit` (in API) | **0 advisories** after CP-03 Symfony updates |
+| End to end | `node scripts/e2e-smoke.mjs` | 26/27, 1 known issue (2026-11-30, CP-03 corrective) |
+| Composer audit | `composer audit` (in API) | **0 advisories** (2026-11-30, CP-03 corrective) |
 
 ---
 
@@ -127,31 +127,32 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-03 — Laravel Redis, PostgreSQL and runtime secrets integration
 
-- **Status:** **completed, committed, pushed** (2026-11-30). Branches: `feat/cp-03-runtime-config` in `battle-arena-api` and `battle-arena-infra`. **Not merged. Not deployed.**
-- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; `battle-arena-infra` `f373723` — `chore(docker): align Redis prefixes and record CP-03 checkpoint`.
+- **Status:** **completed + corrective review, committed, pushed** (2026-11-30). Branches: `feat/cp-03-runtime-config` in `battle-arena-api` and `battle-arena-infra`. **Not merged. Not deployed.**
+- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; corrective `4d29cb5` — `fix(serverless): harden ProductionRuntimeGuard for Lambda credentials`. `battle-arena-infra` `f373723` / `b0d7a11` (CP-03 base); corrective `9f7afdb` — `docs(aws): record CP-03 ProductionRuntimeGuard corrective review`.
 - **Objective and scope:** correct production configuration for Upstash, Neon, secrets, S3 and Resend. No access to production values. No AWS resources created.
 - **Repository and files:**
   - `battle-arena-api` new: `app/Application/Config/ProductionRuntimeGuard.php`, `tests/Unit/Config/ProductionRuntimeGuardTest.php`.
-  - `battle-arena-api` changed: `config/database.php`, `app/Providers/AppServiceProvider.php`, `template.yaml`, `scripts/build-lambda.sh`, `docs/AWS_SERVERLESS.md`, `.env.example`, `composer.json`, `composer.lock`, `tests/Unit/Config/SamTemplateTest.php`.
+  - `battle-arena-api` changed: `config/database.php`, `config/filesystems.php`, `app/Providers/AppServiceProvider.php`, `template.yaml`, `scripts/build-lambda.sh`, `docs/AWS_SERVERLESS.md`, `.env.example`, `composer.json`, `composer.lock`, `tests/Unit/Config/SamTemplateTest.php`, `tests/Unit/Config/LambdaReadinessConfigTest.php`.
   - `battle-arena-api` dependency: `resend/resend-php`; Symfony security bumps (`http-kernel` → 8.1.13, `mailer` → 8.1.12, `routing` → 8.1.12; related transitive updates only).
   - `battle-arena-infra` changed: `compose.yaml` (ACL-aligned Redis/cache prefixes), `docker/api/Dockerfile` (no `config.php` in image; build disables runtime guard), `docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`.
   - Preserved untracked: `docs/AWS_WEB_INFRASTRUCTURE_AND_CICD_EN.md`.
 - **Technical decisions:**
   - Neon: app/console use pooled `DB_URL` + `DB_OMIT_SEARCH_PATH=true` + `DB_SSLMODE=require`; migrate uses direct migrator URL only, keeps `search_path`.
   - Redis: Predis, DB 0/0, prefixes `battle-arena:laravel:` / `cache:`, sessions + cache on Redis, `QUEUE_CONNECTION=sync`, `PVP_REALTIME_DRIVER=lambda`.
-  - Secrets: `bref-ssm:` for APP_KEY, DB_URL, REDIS_URL, RESEND_API_KEY; never `${ssm:…}` at deploy time; **no `config:cache`** in build (refuses packaged `config.php`).
-  - S3: `PROFILES_DISK=profiles`, bucket name only; no keys/endpoint in Lambda env (IAM role).
+  - Secrets: `bref-ssm:` for APP_KEY, DB_URL, REDIS_URL, RESEND_API_KEY; never `${ssm:…}` at deploy time; **no `config:cache`** in build (refuses packaged `config.php`). Guard rejects missing, empty and unresolved `bref-ssm:` secrets.
+  - S3: `PROFILES_DISK=profiles`, bucket name only; no custom endpoint. Disk config omits key/secret/token unless `AWS_ENDPOINT` is set (local RustFS); production uses the AWS SDK default credential chain (Lambda execution role, including temporary session token).
   - Mail: `MAIL_MAILER=resend` in production template; Compose keeps Mailpit SMTP.
-  - Fail-fast: `ProductionRuntimeGuard` on Lambda production boot (skipped when `PRODUCTION_RUNTIME_GUARD=false` during image/package builds).
-- **Implementation summary:** SAM Globals encode safe production defaults; migrate overrides to array cache/session and excludes Redis/Resend/S3 secrets; Compose sets the same Redis prefixes for local ACL parity.
+  - Fail-fast: `ProductionRuntimeGuard` on Lambda production boot (skipped when `PRODUCTION_RUNTIME_GUARD=false` during image/package builds). Migration runtime selected by `BATTLE_ARENA_RUNTIME=migrate` (not inferred from array cache/session). DB/Redis TLS checked after URL parsing.
+- **Implementation summary:** SAM Globals encode safe production defaults; migrate sets `BATTLE_ARENA_RUNTIME=migrate`, array cache/session, and excludes Redis/Resend/S3 secrets; Compose sets the same Redis prefixes for local ACL parity.
+- **Corrective review (2026-11-30):** fixed production boot risk where Lambda-injected `AWS_ACCESS_KEY_*` / `AWS_SESSION_TOKEN` were treated as forbidden static disk credentials; tightened secret emptiness checks; explicit migrate designation; TLS after URL parse. Modified: `ProductionRuntimeGuard.php`, `config/filesystems.php`, `template.yaml`, guard/Lambda/SAM tests, `docs/AWS_SERVERLESS.md`.
 - **Tests and results:**
 
-  | Check | CP-02 baseline | CP-03 |
-  |---|---|---|
-  | API tests | 633 passed | **638 passed** (5 new guard tests) |
-  | PHPStan | clean | clean |
-  | E2E | 26/27, 1 known issue | **26/27, same issue, 0 failed** |
-  | `composer audit` | 5 Symfony advisories | **0 advisories** |
+  | Check | CP-02 baseline | CP-03 | CP-03 corrective |
+  |---|---|---|---|
+  | API tests | 633 passed | 638 passed | **645 passed** |
+  | PHPStan | clean | clean | clean |
+  | E2E | 26/27, 1 known issue | 26/27, same | **26/27, same, 0 failed** |
+  | `composer audit` | 5 Symfony advisories | 0 advisories | **0 advisories** |
 
 - **Owner manual Parameter Store setup (before CP-07 deploy)** — create SecureString parameters in `us-east-1`. Pass only the **parameter names** into SAM (`*ParameterName`). Do **not** record values here.
 
@@ -171,8 +172,8 @@ This file is the resume point for every agent session working on the AWS backend
   - `bref-ssm:` resolution and IAM untested without AWS.
   - Redis ACLs not applied (CP-05).
   - Invitation hint schema known issue (CP-04).
-- **Acceptance criteria:** met (unsafe production settings fail tests; no secret values in repo/template; local Compose works; Symfony advisories cleared).
-- **State:** **committed and pushed** on `feat/cp-03-runtime-config`. **Not merged. Not deployed.**
+- **Acceptance criteria:** met (unsafe production settings fail tests; no secret values in repo/template; local Compose works; Symfony advisories cleared; Lambda role env no longer falsely rejected).
+- **State:** CP-03 + corrective review **committed and pushed** on `feat/cp-03-runtime-config`. **Not merged. Not deployed.**
 - **Next action:** owner merge when ready; then CP-04 when explicitly requested.
 
 ## CP-04 — Node.js Realtime Lambda production readiness
@@ -260,3 +261,4 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | Merge | CP-01+CP-02 merged to `main` (API and infra PR #3). |
 | 2026-11-30 | Handover | Cursor takeover; workspace checkpoint rule added; D4 decided; CP-03 not started. |
 | 2026-11-30 | CP-03 | Runtime config (Neon/Redis/S3/Resend/SSM guard), Symfony advisories cleared, local Compose preserved. **638** tests, PHPStan clean, E2E 26/27. Committed and pushed on `feat/cp-03-runtime-config` (API `d118ebf`, infra `f373723`). Not merged/deployed. CP-04 not started. |
+| 2026-11-30 | CP-03 corrective | ProductionRuntimeGuard: SDK default S3 credential chain (keep RustFS keys), reject empty secrets, `BATTLE_ARENA_RUNTIME=migrate`, TLS after URL parse. **645** tests, PHPStan clean, composer audit 0, E2E 26/27. API `4d29cb5`, infra `9f7afdb` committed and pushed. Not merged/deployed. CP-04 not started. |
