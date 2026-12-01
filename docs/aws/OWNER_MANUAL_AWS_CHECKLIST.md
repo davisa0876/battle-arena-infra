@@ -49,11 +49,11 @@ curl -sS https://api.github.com/repos/davisa0876/battle-arena-api/actions/oidc/c
 curl -sS https://api.github.com/repos/davisa0876/battle-arena-realtime-websocket/actions/oidc/customization/sub
 ```
 
-Expected shape when `use_immutable_subject: true` (IDs from GitHub API; confirm before editing trust):
+Exact `sub` values (`use_immutable_subject: true`, confirmed via GitHub OIDC API 2026-12-01):
 
 ```text
-repo:davisa0876@<OWNER_ID>/battle-arena-api@<REPO_ID>:ref:refs/heads/main
-repo:davisa0876@<OWNER_ID>/battle-arena-realtime-websocket@<REPO_ID>:ref:refs/heads/main
+repo:davisa0876@136485069/battle-arena-api@1469337017:ref:refs/heads/main
+repo:davisa0876@136485069/battle-arena-realtime-websocket@1472362338:ref:refs/heads/main
 ```
 
 Web reference (already working):
