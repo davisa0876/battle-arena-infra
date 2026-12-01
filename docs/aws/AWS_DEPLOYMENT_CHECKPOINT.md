@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-12-01 · **Next checkpoint:** owner manual AWS actions (CP-06–09 engineering prep done; deploy blocked)
+**Last updated:** 2026-12-01 · **Next checkpoint:** merge PRs + owner verify IAM/SSM/CloudFront (deploy still manual)
 
 This file is the resume point for every agent session working on the AWS backend deployment.
 
@@ -31,8 +31,8 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
 | CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective committed + pushed) | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | **completed** (2026-12-01; live PASS within Smoke A scope) | CP-03, CP-04 |
-| CP-06 | Production artifact builds and validation | **completed** (zip packaging validated; uncommitted) | CP-02, CP-03, CP-04 |
-| CP-07 | AWS deployment and CI/CD | **prepared** (workflows/docs ready; deploy blocked on owner) | CP-05, CP-06 |
+| CP-06 | Production artifact builds and validation | **completed** (zip packaging; pushed on feature branches) | CP-02, CP-03, CP-04 |
+| CP-07 | AWS deployment and CI/CD | **prepared** (workflows ready; OIDC roles **exist** — verify trust/perms; deploy manual) | CP-05, CP-06 |
 | CP-08 | CloudFront API integration | **prepared** (docs + SAM cookie env; console blocked on owner) | CP-07 |
 | CP-09 | Production end-to-end validation | **prepared** (local prod-smoke PASS; live prod blocked) | CP-08 |
 
@@ -278,3 +278,4 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-12-01 | CP-05 commit/push | API `4127ceb`; realtime `526cbb5`; infra checkpoint commit on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. CP-06 **not started**. |
 | 2026-12-01 | CP-06–09 prep | D5 zip decided; API/realtime artifacts measured under budget; CI artifact jobs + deploy workflows; CloudFront/Sanctum docs; prod-smoke local PASS. Owner checklist written. AWS resource creation blocked on owner. |
 | 2026-12-01 | CP-06–09 commit/push | API `9d77293`; realtime `e7cc0a6`; web `b0a1c3a` (`feat/cp-08-cloudfront-api-docs`); infra checkpoint + checklist on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. |
+| 2026-12-01 | PR consolidation | Owner authorized commit/push + PRs for CP-04–09. IAM roles Api/Realtime-Deploy **already exist** (verify only). Deploy workflows remain `workflow_dispatch` only. |
