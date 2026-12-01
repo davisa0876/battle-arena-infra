@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-12-01 · **Next checkpoint:** CP-06 (pending — do not start until owner authorizes)
+**Last updated:** 2026-12-01 · **Next checkpoint:** owner manual AWS actions (CP-06–09 engineering prep done; deploy blocked)
 
 This file is the resume point for every agent session working on the AWS backend deployment.
 
@@ -31,10 +31,10 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
 | CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective committed + pushed) | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | **completed** (2026-12-01; live PASS within Smoke A scope) | CP-03, CP-04 |
-| CP-06 | Production artifact builds and validation | pending (not started) | CP-02, CP-03, CP-04 |
-| CP-07 | AWS deployment and CI/CD | pending | CP-05, CP-06 |
-| CP-08 | CloudFront API integration | pending | CP-07 |
-| CP-09 | Production end-to-end validation | pending | CP-08 |
+| CP-06 | Production artifact builds and validation | **completed** (zip packaging validated; uncommitted) | CP-02, CP-03, CP-04 |
+| CP-07 | AWS deployment and CI/CD | **prepared** (workflows/docs ready; deploy blocked on owner) | CP-05, CP-06 |
+| CP-08 | CloudFront API integration | **prepared** (docs + SAM cookie env; console blocked on owner) | CP-07 |
+| CP-09 | Production end-to-end validation | **prepared** (local prod-smoke PASS; live prod blocked) | CP-08 |
 
 ## 3. Established context and decisions
 
@@ -42,11 +42,11 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Repository | Role | Baseline (`main`) |
 |---|---|---|
-| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` `de5db88`; `feat/cp-04-corrective-review` tip `4127ceb` (CP-05 container URL-file smoke; **not merged**) |
-| `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `526cbb5` (CP-05 live runner + docs; **not merged**) |
-| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | touched only for CP-08/09 |
+| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` `de5db88`; `feat/cp-04-corrective-review` tip `9d77293` (CP-06/07 artifact + deploy workflow; **not merged**) |
+| `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `e7cc0a6` (CP-06/07 artifact + deploy workflow; **not merged**) |
+| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | `main` `fba284e`; `feat/cp-08-cloudfront-api-docs` tip `b0a1c3a` (**not merged**) |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip `fb69163` (CP-05 completion checkpoint; **not merged**) |
+| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip (CP-06–09 checkpoint + owner checklist; **not merged**) |
 
 ### Architecture (settled)
 
@@ -78,9 +78,9 @@ This file is the resume point for every agent session working on the AWS backend
 |---|---|---|---|
 | D1 | `game.features.pvp` master switch; closed → HTTP 403 `PVP_DISABLED` | **decided** | CP-01 |
 | D2 | Compose: Lambda adapter only; persistent server standalone/tests; no parallel Docker envs | **decided** | CP-04 |
-| D3 | API routing: `/api/*` and `/sanctum/*` through the existing CloudFront distribution (no new cost; recommended) or custom domains | open | CP-07 / CP-08 |
+| D3 | API routing: `/api/*` and `/sanctum/*` through the existing CloudFront distribution (no new cost; recommended) or custom domains | **decided (path routing on existing distribution)** | CP-07 / CP-08 |
 | D4 | Production mail: **Resend Free Tier**; **Mailpit** locally | **decided** | CP-03 |
-| D5 | Container image or zip packaging | open | CP-06 |
+| D5 | Container image or zip packaging | **decided: zip** (Bref layers + measured `--no-dev` sizes) | CP-06 |
 | D6 | AWS SAM with Bref v3 in `battle-arena-api` only | **decided** | CP-02 |
 | D7 | API docs on locally; off by default in production (`API_DOCS_ENABLED`) | **decided** | CP-02 |
 
@@ -216,51 +216,40 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-06 — Production artifact builds and validation
 
-- **Status:** pending.
-- **Objective and scope:** reproducible production artifacts, validated locally.
-- **Repository and files:** both application repositories (build configuration and CI); `battle-arena-infra/docker/` for local validation only.
-- **Technical decisions:** API built with `--no-dev` and optimized autoload (D5 open).
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** local image with dev packages has 274 MB of code, so measure the production size; verify Telescope-free boot and migrations; trim the AWS SDK if needed.
-- **Acceptance criteria:** both artifacts build in CI without secrets; sizes within Lambda limits; production-mode smoke test passes locally; no `.env`, tests or credentials inside.
-- **Next action:** after CP-02 to CP-04.
+- **Status:** **completed** (2026-12-01) for engineering validation. Committed/pushed on feature branches. **Not merged. Not deployed.**
+- **Objective and scope:** reproducible production zip artifacts under Lambda size limits; no secrets in packages.
+- **Technical decisions:** **D5 = zip** (not container/ECR). API `CodeUri: .aws-build/app`; realtime `CodeUri: .aws-build/realtime`.
+- **Implementation summary:** hardened `scripts/build-lambda.sh` (+ API zip helper/Docker helper); realtime production staging with `npm ci --omit=dev`; CI `lambda-artifact` jobs; SAM docs updated.
+- **Tests and results (2026-12-01):**
+  - API package: ~**105–129 MB** unzipped, **~20.3 MB** zip; no `.env` / `tests` / cached `config.php`.
+  - Realtime package: **23 MB** unzipped, **~5–6 MB** zip; handler present; no `src`/`tests`.
+  - Realtime `samTemplate` unit tests: **3 passed**.
+- **Acceptance criteria:** met for local/CI packaging. Deploy still later.
+- **Next action:** commit/push when owner authorizes; CP-07 owner deploy after merge.
 
 ## CP-07 — AWS deployment and CI/CD
 
-- **Status:** pending.
-- **Objective and scope:** deploy API, console, migration path and realtime, with GitHub Actions using OIDC.
-- **Repository and files:** deployment definitions and `.github/workflows/` in `battle-arena-api` and `battle-arena-realtime`. Reference pattern: the web repository's deploy workflow.
-- **Technical decisions:** temporary credentials only; deploy from `main`; least-privilege IAM (Audit §6.3); manual trigger first.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** these repositories may need OIDC subjects in GitHub's immutable format (owner/repository IDs), as the web repository did; check the account's concurrency quota and free-plan type; log retention; schedule left disabled.
-- **Acceptance criteria:** health and readiness pass; migrations run only with the migrator user; Smoke B–D pass (Audit §10); rollback documented.
-- **Next action:** after CP-05 and CP-06. **Requires explicit owner approval to deploy.**
+- **Status:** **prepared** (2026-12-01). Workflows and docs ready. **No AWS resources created. Not deployed.**
+- **Implementation summary:** `deploy-aws.yml` in API and realtime (OIDC, `main` only, `sam deploy`, optional migrate invoke); owner checklist `docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`.
+- **Remaining blockers (owner):** merge CP-04/05/06 branches; create APP_KEY + Resend SSM; create OIDC deploy roles + GitHub variables; run workflows; Smoke B–D on AWS.
+- **Acceptance criteria:** not met until successful deploy + smokes.
+- **Next action:** owner executes checklist §§1–3. **Do not deploy without explicit approval.**
 
 ## CP-08 — CloudFront API integration
 
-- **Status:** pending.
-- **Objective and scope:** connect the deployed web app to the API and WebSocket endpoints.
-- **Repository and files:** `battle-arena-web` (`docs/AWS_DEPLOYMENT.md`, `.github/workflows/deploy-aws.yml`, repository variable `VITE_API_BASE_URL`); API CORS and Sanctum settings; CloudFront configured by the owner.
-- **Technical decisions:** D3. With path routing, replace the CloudFront 403/404 SPA error mapping with a viewer-request rewrite, or API errors will return `index.html`.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** the web build currently rejects non-`https` values and expects an absolute URL; same-origin routing may need that check reviewed. Secure cookies, `PUBLIC_WS_URL` and allowed origins.
-- **Acceptance criteria:** cookie login works in the browser; mobile bearer login works; API errors keep their status codes; SPA routes still load.
-- **Next action:** after CP-07.
+- **Status:** **prepared** (2026-12-01). Console changes blocked on owner.
+- **Technical decisions:** **D3 = path routing** on existing distribution; leave `VITE_API_BASE_URL` unset for same-origin.
+- **Implementation summary:** `battle-arena-web/docs/CLOUDFRONT_API_INTEGRATION.md`; API SAM `SanctumStatefulDomains` / secure session env; web `AWS_DEPLOYMENT.md` updated.
+- **Acceptance criteria:** not met until owner wires behaviours and validates cookie/bearer/SPA.
+- **Next action:** owner checklist §4 after API deploy.
 
 ## CP-09 — Production end-to-end validation
 
-- **Status:** pending.
-- **Objective and scope:** validate production behaviour and cost.
-- **Repository and files:** `battle-arena-infra/scripts/e2e-smoke.mjs` assumes local Compose and needs configurable targets.
-- **Technical decisions:** PvP stays off in production; test PvP hints only in a non-production stage if one exists.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** —
-- **Acceptance criteria:** Audit §11, including one week within 500K Redis commands and 100 Neon compute hours, log retention set and budget alerts active.
-- **Next action:** after CP-08.
+- **Status:** **prepared** (2026-12-01). Safe local checks run; production URL checks blocked.
+- **Implementation summary:** `battle-arena-infra/scripts/prod-smoke.mjs`; `e2e-smoke.mjs` accepts `EXPECT_WS_URL` / `E2E_REMOTE`; cost safeguards in owner checklist §5.
+- **Tests and results:** local `prod-smoke.mjs` **PASS** (5/5) while Compose API was up; re-run failed later when Docker Desktop was down (environment, not product regression).
+- **Acceptance criteria:** Audit §11 pending live week + production smokes after CP-07/08.
+- **Next action:** after deploy + CloudFront, run `API_BASE=https://… node scripts/prod-smoke.mjs` then full Smoke C–E.
 
 ---
 
@@ -287,3 +276,5 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-12-01 | CP-05 container runner | Host PHP 8.3 vs Composer ≥8.4.1 → Predis in API Compose container (PHP 8.4); URL via stdin file (no argv); BOM fix for `powershell -File`. Local disposable validation **PASS**. Live **not run** at that step. Uncommitted. |
 | 2026-12-01 | CP-05 live PASS | Owner live Upstash smoke **PASS** (Predis container PHP 8.4.28 + host Node; TLS/ACL/HELLO/Lua/denials/MULTI/ticket handoff). Presence shared keys deferred (local-only). Checkpoint + `REDIS_ACL_CP05.md` marked **completed**. CP-06 **not started**. |
 | 2026-12-01 | CP-05 commit/push | API `4127ceb`; realtime `526cbb5`; infra checkpoint commit on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. CP-06 **not started**. |
+| 2026-12-01 | CP-06–09 prep | D5 zip decided; API/realtime artifacts measured under budget; CI artifact jobs + deploy workflows; CloudFront/Sanctum docs; prod-smoke local PASS. Owner checklist written. AWS resource creation blocked on owner. |
+| 2026-12-01 | CP-06–09 commit/push | API `9d77293`; realtime `e7cc0a6`; web `b0a1c3a` (`feat/cp-08-cloudfront-api-docs`); infra checkpoint + checklist on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. |

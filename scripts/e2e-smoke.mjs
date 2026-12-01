@@ -31,8 +31,11 @@ const cfg = {
   api: process.env.API_BASE ?? "http://localhost:8000",
   origin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
   web: process.env.WEB_BASE ?? "http://localhost:3000",
-  expectWs: "ws://localhost:3001/ws",
+  // Override for non-Compose targets (e.g. API Gateway wss URL). Local default unchanged.
+  expectWs: process.env.EXPECT_WS_URL ?? "ws://localhost:3001/ws",
   artisan: ["compose", "exec", "-T", "api", "php", "artisan"],
+  // Full Compose architecture checks stay local-only unless explicitly enabled.
+  remote: process.env.E2E_REMOTE === "1",
 };
 
 function docker(...dockerArgs) {
