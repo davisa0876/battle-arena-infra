@@ -46,7 +46,7 @@ This file is the resume point for every agent session working on the AWS backend
 | `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `66b7a0f` (CP-04 corrective + CP-05 smokes; **not merged**) |
 | `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | touched only for CP-08/09 |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip includes CP-05 checkpoint (this commit; **not merged**) |
+| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip `5b06fe4` (CP-05 checkpoint; **not merged**) |
 
 ### Architecture (settled)
 
@@ -196,7 +196,7 @@ This file is the resume point for every agent session working on the AWS backend
 - **CP-04 ACL additions (installed):** realtime — `+eval`, `~battle-arena:presence:expiry` (no `+hget`); API — `+zrangebyscore`, `+zrem`, `~battle-arena:presence:expiry`. Full text in `REDIS_ACL_CP04.md`.
 - **ACL installation (owner, Upstash console):** both final `ACL SETUSER` commands returned **OK**; permissions visually verified. Existing passwords **not** intentionally changed. Both Redis SecureString parameters already exist in Parameter Store. Agent did **not** retrieve or print credentials.
 - **Implementation summary:** prepared bounded Predis + Node Redis smoke scripts and owner runbook (`REDIS_ACL_CP05.md`). Live Upstash tests **not executed** this session.
-- **Commits:** API `ebfac37`; realtime `66b7a0f` (includes CP-04 corrective + smokes); infra checkpoint commit on `feat/cp-04-realtime-lambda`.
+- **Commits:** API `ebfac37`; realtime `66b7a0f` (includes CP-04 corrective + smokes); infra `5b06fe4`.
 - **Tests and results:** live Upstash Smoke A — **pending owner credentials**. Local Compose ACL smoke previously OK (CP-04). No FLUSHDB/FLUSHALL run.
 - **Remaining issues / blockers:**
   - Owner must export session-only `REDIS_API_URL` and `REDIS_REALTIME_URL` (`rediss://…`) and run both scripts (see `REDIS_ACL_CP05.md`), then report results.
