@@ -46,7 +46,7 @@ This file is the resume point for every agent session working on the AWS backend
 | `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `e7cc0a6` (CP-06/07 artifact + deploy workflow; **not merged**) |
 | `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | `main` `fba284e`; `feat/cp-08-cloudfront-api-docs` tip `b0a1c3a` (**not merged**) |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip (CP-06–09 checkpoint + owner checklist; **not merged**) |
+| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip `2cb24d7` (CP-06–09 checkpoint + owner checklist; **not merged**) |
 
 ### Architecture (settled)
 
