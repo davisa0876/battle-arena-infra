@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-11-30 · **Next checkpoint:** CP-05 (in progress — ACLs applied; live Upstash smoke awaiting owner credentials)
+**Last updated:** 2026-11-30 · **Next checkpoint:** CP-05 (in progress — smoke scripts safety-corrected; live Upstash still pending)
 
 This file is the resume point for every agent session working on the AWS backend deployment.
 
@@ -30,7 +30,7 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-02 | Laravel Bref and serverless configuration | **completed, merged** (includes CP-01) | CP-01 |
 | CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
 | CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective still uncommitted on realtime) | CP-00 |
-| CP-05 | Production Redis ACLs and compatibility testing | **in progress** (ACLs applied; smoke prepared, not run) | CP-03, CP-04 |
+| CP-05 | Production Redis ACLs and compatibility testing | **in progress** (ACLs applied; smoke corrected + local OK; live pending) | CP-03, CP-04 |
 | CP-06 | Production artifact builds and validation | pending | CP-02, CP-03, CP-04 |
 | CP-07 | AWS deployment and CI/CD | pending | CP-05, CP-06 |
 | CP-08 | CloudFront API integration | pending | CP-07 |
@@ -190,21 +190,24 @@ This file is the resume point for every agent session working on the AWS backend
 ## CP-05 — Production Redis ACLs and compatibility testing
 
 - **Status:** **in progress** (2026-11-30). **Not completed.**
-- **Objective and scope:** apply the proposed ACLs and prove compatibility with Upstash over TLS. No ACL/AWS/billing changes in this session; no live Redis commands until the owner supplies URLs.
-- **Repository and files:** Audit §4 / §10-A; `battle-arena-realtime/docs/REDIS_ACL_CP04.md` (final ACL text); `battle-arena-realtime/docs/REDIS_ACL_CP05.md` (procedure); `battle-arena-api/scripts/acl-smoke-upstash.php`; `battle-arena-realtime/scripts/acl-smoke-upstash.mjs`.
-- **Technical decisions:** `resetkeys resetchannels -@all` keeps existing tokens; no subcommand rules; production excludes Pub/Sub. Smoke uses unique `cp05` keys + presence field `900001` only; no FLUSH*.
-- **CP-04 ACL additions (installed):** realtime — `+eval`, `~battle-arena:presence:expiry` (no `+hget`); API — `+zrangebyscore`, `+zrem`, `~battle-arena:presence:expiry`. Full text in `REDIS_ACL_CP04.md`.
-- **ACL installation (owner, Upstash console):** both final `ACL SETUSER` commands returned **OK**; permissions visually verified. Existing passwords **not** intentionally changed. Both Redis SecureString parameters already exist in Parameter Store. Agent did **not** retrieve or print credentials.
-- **Implementation summary:** prepared bounded Predis + Node Redis smoke scripts and owner runbook (`REDIS_ACL_CP05.md`). Live Upstash tests **not executed** this session.
-- **Commits (this session only):** API `ebfac37`; realtime `0d4824e`; infra checkpoint on `feat/cp-04-realtime-lambda`.
-- **Tests and results:** live Upstash Smoke A — **pending owner credentials**. Local Compose ACL smoke previously OK (CP-04). No FLUSHDB/FLUSHALL run.
+- **Objective and scope:** prove Upstash ACL compatibility over TLS with safe smokes. This session: **smoke script corrective review only** — no live Upstash, no credential retrieval, no ACL/AWS changes, no commit/push, no CP-06.
+- **Repository and files:** `REDIS_ACL_CP04.md`; `REDIS_ACL_CP05.md` (secure runbook + limitations); `battle-arena-api/scripts/acl-smoke-upstash.php`; `battle-arena-realtime/scripts/acl-smoke-upstash.mjs`; `scripts/acl-smoke-upstash-local-validate.ps1`.
+- **Technical decisions:** keep existing tokens; production excludes Pub/Sub. Live smokes use random run/player ids and temporary `cp05` keys only. **No** live `FLUSHDB`/`FLUSHALL`/`KEYS`. **No** shared presence key reads/writes. Presence Lua covered only on disposable Redis under local-only `~battle-arena:presence:cp05:*`.
+- **Smoke corrective (this session):** removed live FLUSH*/KEYS; isolated presence; unique ids; build-before-ticket; sanitized errors; username/TLS/timeouts checks; key ACL via permitted commands; SecureString PowerShell runbook.
+- **CP-04 ACL additions (installed):** realtime — `+eval`, `~battle-arena:presence:expiry` (no `+hget`); API — `+zrangebyscore`, `+zrem`, `~battle-arena:presence:expiry`.
+- **ACL installation (owner):** both final `ACL SETUSER` OK; passwords unchanged; Parameter Store Redis SecureStrings exist. Agent did **not** retrieve credentials.
+- **Implementation summary:** safety-corrected Predis + Node smokes + local harness + updated `REDIS_ACL_CP05.md`. Live Upstash **not** executed.
+- **Commits (smoke corrective):** API `01153b0`; realtime `444b9d4`; infra checkpoint on `feat/cp-04-realtime-lambda`. Prior smoke baselines: API `ebfac37`; realtime `0d4824e`.
+- **Tests and results:**
+  - Local disposable validation (`acl-smoke-upstash-local-validate.ps1`): **PASS** (Predis + Node + local-only FLUSHDB/KEYS denial; presence Lua on isolated keys).
+  - Live Upstash Smoke A: **pending** owner SecureString runbook.
 - **Remaining issues / blockers:**
-  - Owner must export session-only `REDIS_API_URL` and `REDIS_REALTIME_URL` (`rediss://…`) and run both scripts (see `REDIS_ACL_CP05.md`), then report results.
-  - `HELLO` + username on Upstash still unconfirmed until Predis smoke passes.
-  - Per-command billing for Lua/MULTI on Upstash still unknown.
+  - Owner runs secure live runbook in `REDIS_ACL_CP05.md` and reports PASS/FAIL.
+  - Live presence Lua against shared exact keys **intentionally not tested** (coverage limitation).
+  - `HELLO` + username on Upstash unconfirmed until live Predis PASS.
   - CP-04 merge outstanding (does not block smoke).
-- **Acceptance criteria:** previous rules recorded privately for rollback; positive and negative smoke tests pass; both clients connect with TLS; no unexpected denial. **Not met until live scripts PASS.**
-- **Next action:** owner runs the CP-05 smoke procedure and returns pass/fail. **Do not start CP-06. Do not mark CP-05 completed until live tests pass.**
+- **Acceptance criteria:** positive/negative live smokes pass with TLS; no unexpected denial. **Not met until live PASS.**
+- **Next action:** owner runs corrected live smoke (SecureString runbook). **Do not start CP-06. Do not mark CP-05 completed until live tests pass.**
 
 ## CP-06 — Production artifact builds and validation
 
@@ -271,4 +274,5 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | Merge | CP-03 merged to `main` (API and infra PR #5 → `de5db88` / `24b482b`). |
 | 2026-11-30 | CP-04 | Realtime Lambda production readiness (SSM Redis secret, TLS/timeouts, atomic limits/presence, invitation `status`, SAM). D2 decided. **57** realtime tests; SAM validate pass; **E2E 27/27**. Committed and pushed on `feat/cp-04-realtime-lambda` (realtime `d660bbf`, infra `4c891f8`). Not merged/deployed. CP-05 not started. |
 | 2026-11-30 | CP-04 corrective | SAM `IntegrationMethod: POST`; presence Lua without HGET; local ACL smoke OK; Lambda init budget + offline-queue off; Laravel reads expiry ZSET. Realtime **61** tests; API **645**; PHPStan clean; ACL smoke OK; **E2E 27/27**. API `f921c49` pushed; realtime corrective remains **uncommitted**. |
-| 2026-11-30 | CP-05 | Owner applied both final Upstash ACLs (OK). Smoke prepared. **Session commits only:** API `ebfac37`, realtime `0d4824e`, infra checkpoint. Live tests **blocked** on owner `rediss://` URLs. CP-05 **not completed**. CP-06 not started. |
+| 2026-11-30 | CP-05 | Owner applied both final Upstash ACLs (OK). Initial smokes committed (`ebfac37` / `0d4824e`). |
+| 2026-11-30 | CP-05 smoke corrective | Safety fixes (no live FLUSH*/KEYS/shared presence; unique ids; build-before-ticket; sanitized errors; key ACL tests; SecureString runbook). Local disposable validation **PASS**. Commits: API `01153b0`, realtime `444b9d4`. Live Upstash **not run**. CP-05 **not completed**. CP-06 not started. |
