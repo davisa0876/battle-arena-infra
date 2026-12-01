@@ -29,7 +29,7 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-01 | PvP feature gate enforcement | **completed, merged** | CP-00 |
 | CP-02 | Laravel Bref and serverless configuration | **completed, merged** (includes CP-01) | CP-01 |
 | CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
-| CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective committed + pushed) | CP-00 |
+| CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective still uncommitted on realtime) | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | **in progress** (ACLs applied; smoke prepared, not run) | CP-03, CP-04 |
 | CP-06 | Production artifact builds and validation | pending | CP-02, CP-03, CP-04 |
 | CP-07 | AWS deployment and CI/CD | pending | CP-05, CP-06 |
@@ -42,11 +42,11 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Repository | Role | Baseline (`main`) |
 |---|---|---|
-| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` `de5db88`; `feat/cp-04-corrective-review` tip `ebfac37` (CP-04 presence + CP-05 Predis smoke; **not merged**) |
-| `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `66b7a0f` (CP-04 corrective + CP-05 smokes; **not merged**) |
+| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` `de5db88`; `feat/cp-04-corrective-review` tip `ebfac37` (CP-05 Predis smoke; presence `f921c49` earlier; **not merged**) |
+| `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `0d4824e` (CP-05 smoke only); CP-04 corrective **uncommitted** locally |
 | `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | touched only for CP-08/09 |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip `cedfc33` (CP-05 checkpoint; **not merged**) |
+| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip (CP-05 checkpoint; **not merged**) |
 
 ### Architecture (settled)
 
@@ -159,9 +159,9 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-04 — Node.js Realtime Lambda production readiness
 
-- **Status:** **completed + corrective review** (2026-11-30). Corrective **committed and pushed**. **Not merged. Not deployed.**
+- **Status:** **completed + corrective review** (2026-11-30). Corrective on realtime **uncommitted** (rewound from mistaken joint push). API presence `f921c49` remains on branch. **Not merged. Not deployed.**
 - **Commits (base):** realtime `d660bbf`; infra `4c891f8` / `06d1c30` / `df51304` / `391d5f7`.
-- **Commits (corrective + CP-05 scripts):** realtime `66b7a0f`; API `f921c49` (presence) + `ebfac37` (Predis smoke).
+- **Commits (API presence):** `f921c49`. Realtime corrective: local only.
 - **Objective and scope:** make the existing Lambda adapter deployable. No deployment. Audit §6.3. Decision D2 applied.
 - **Implementation summary (base):** async SSM Redis URL + cache; TLS/timeouts; atomic Lua limits/presence; invitation `status`; SAM WebSocket + IAM + 7-day logs.
 - **Corrective review (2026-11-30):**
@@ -183,9 +183,9 @@ This file is the resume point for every agent session working on the AWS backend
   | PHPStan | clean |
   | E2E | **27/27** |
 
-- **Remaining issues / blockers:** **not merged to `main`** in any repo. Production heartbeat idle unverified; APP_KEY + Resend pending; no deploy.
+- **Remaining issues / blockers:** **not merged to `main`**. Realtime corrective still **uncommitted**; API corrective pushed (`f921c49`) but unmerged; infra CP-04/05 branch unmerged. Production heartbeat idle unverified; APP_KEY + Resend pending; no deploy.
 - **Acceptance criteria:** met for implementation quality; **merge still outstanding**.
-- **Next action:** owner merge when ready. CP-05 smoke does not require merge or deploy.
+- **Next action:** owner commit realtime corrective when ready; then merge. CP-05 smoke does not require merge or deploy.
 
 ## CP-05 — Production Redis ACLs and compatibility testing
 
@@ -196,7 +196,7 @@ This file is the resume point for every agent session working on the AWS backend
 - **CP-04 ACL additions (installed):** realtime — `+eval`, `~battle-arena:presence:expiry` (no `+hget`); API — `+zrangebyscore`, `+zrem`, `~battle-arena:presence:expiry`. Full text in `REDIS_ACL_CP04.md`.
 - **ACL installation (owner, Upstash console):** both final `ACL SETUSER` commands returned **OK**; permissions visually verified. Existing passwords **not** intentionally changed. Both Redis SecureString parameters already exist in Parameter Store. Agent did **not** retrieve or print credentials.
 - **Implementation summary:** prepared bounded Predis + Node Redis smoke scripts and owner runbook (`REDIS_ACL_CP05.md`). Live Upstash tests **not executed** this session.
-- **Commits:** API `ebfac37`; realtime `66b7a0f` (includes CP-04 corrective + smokes); infra tip `cedfc33`.
+- **Commits (this session only):** API `ebfac37`; realtime `0d4824e`; infra checkpoint on `feat/cp-04-realtime-lambda`.
 - **Tests and results:** live Upstash Smoke A — **pending owner credentials**. Local Compose ACL smoke previously OK (CP-04). No FLUSHDB/FLUSHALL run.
 - **Remaining issues / blockers:**
   - Owner must export session-only `REDIS_API_URL` and `REDIS_REALTIME_URL` (`rediss://…`) and run both scripts (see `REDIS_ACL_CP05.md`), then report results.
@@ -270,5 +270,5 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | CP-03 corrective | ProductionRuntimeGuard: SDK default S3 credential chain (keep RustFS keys), reject empty secrets, `BATTLE_ARENA_RUNTIME=migrate`, TLS after URL parse. **645** tests, PHPStan clean, composer audit 0, E2E 26/27. API `4d29cb5`, infra `9f7afdb` committed and pushed. Not merged/deployed. CP-04 not started. |
 | 2026-11-30 | Merge | CP-03 merged to `main` (API and infra PR #5 → `de5db88` / `24b482b`). |
 | 2026-11-30 | CP-04 | Realtime Lambda production readiness (SSM Redis secret, TLS/timeouts, atomic limits/presence, invitation `status`, SAM). D2 decided. **57** realtime tests; SAM validate pass; **E2E 27/27**. Committed and pushed on `feat/cp-04-realtime-lambda` (realtime `d660bbf`, infra `4c891f8`). Not merged/deployed. CP-05 not started. |
-| 2026-11-30 | CP-04 corrective | SAM `IntegrationMethod: POST`; presence Lua without HGET; local ACL smoke OK; Lambda init budget + offline-queue off; Laravel reads expiry ZSET. Realtime **61** tests; API **645**; PHPStan clean; ACL smoke OK; **E2E 27/27**. Later committed as realtime `66b7a0f` / API `f921c49`. |
-| 2026-11-30 | CP-05 | Owner applied both final Upstash ACLs (OK, passwords unchanged). Smoke scripts + procedure prepared. Commits: API `ebfac37`, realtime `66b7a0f`. Live tests **blocked** on owner-supplied `rediss://` URLs. CP-05 **not completed**. CP-06 not started. |
+| 2026-11-30 | CP-04 corrective | SAM `IntegrationMethod: POST`; presence Lua without HGET; local ACL smoke OK; Lambda init budget + offline-queue off; Laravel reads expiry ZSET. Realtime **61** tests; API **645**; PHPStan clean; ACL smoke OK; **E2E 27/27**. API `f921c49` pushed; realtime corrective remains **uncommitted**. |
+| 2026-11-30 | CP-05 | Owner applied both final Upstash ACLs (OK). Smoke prepared. **Session commits only:** API `ebfac37`, realtime `0d4824e`, infra checkpoint. Live tests **blocked** on owner `rediss://` URLs. CP-05 **not completed**. CP-06 not started. |
