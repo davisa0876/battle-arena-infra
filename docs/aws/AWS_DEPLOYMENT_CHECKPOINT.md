@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-11-30 · **Next checkpoint:** CP-04 (pending — not started)
+**Last updated:** 2026-12-01 · **Next checkpoint:** merge PRs + owner verify IAM/SSM/CloudFront (deploy still manual)
 
 This file is the resume point for every agent session working on the AWS backend deployment.
 
@@ -28,13 +28,13 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-00 | Technical audit | **completed** | — |
 | CP-01 | PvP feature gate enforcement | **completed, merged** | CP-00 |
 | CP-02 | Laravel Bref and serverless configuration | **completed, merged** (includes CP-01) | CP-01 |
-| CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed + corrective review, committed, pushed** (not merged) | CP-02 |
-| CP-04 | Node.js Realtime Lambda production readiness | **pending (next)** | CP-00 |
-| CP-05 | Production Redis ACLs and compatibility testing | pending | CP-03, CP-04 |
-| CP-06 | Production artifact builds and validation | pending | CP-02, CP-03, CP-04 |
-| CP-07 | AWS deployment and CI/CD | pending | CP-05, CP-06 |
-| CP-08 | CloudFront API integration | pending | CP-07 |
-| CP-09 | Production end-to-end validation | pending | CP-08 |
+| CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
+| CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective committed + pushed) | CP-00 |
+| CP-05 | Production Redis ACLs and compatibility testing | **completed** (2026-12-01; live PASS within Smoke A scope) | CP-03, CP-04 |
+| CP-06 | Production artifact builds and validation | **completed** (zip packaging; pushed on feature branches) | CP-02, CP-03, CP-04 |
+| CP-07 | AWS deployment and CI/CD | **prepared** (workflows ready; OIDC roles **exist** — verify trust/perms; deploy manual) | CP-05, CP-06 |
+| CP-08 | CloudFront API integration | **prepared** (docs + SAM cookie env; console blocked on owner) | CP-07 |
+| CP-09 | Production end-to-end validation | **prepared** (local prod-smoke PASS; live prod blocked) | CP-08 |
 
 ## 3. Established context and decisions
 
@@ -42,11 +42,11 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Repository | Role | Baseline (`main`) |
 |---|---|---|
-| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `733f2ba` (CP-02 merged) |
-| `battle-arena-realtime` | WebSocket transport only; no game logic | `fead45c` |
-| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | touched only for CP-08/09 |
+| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` `de5db88`; `feat/cp-04-corrective-review` tip `9d77293` (CP-06/07 artifact + deploy workflow; **not merged**) |
+| `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `e7cc0a6` (CP-06/07 artifact + deploy workflow; **not merged**) |
+| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | `main` `fba284e`; `feat/cp-08-cloudfront-api-docs` tip `b0a1c3a` (**not merged**) |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `effd40f` (CP-02 merged); no provisioning code |
+| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip `2cb24d7` (CP-06–09 checkpoint + owner checklist; **not merged**) |
 
 ### Architecture (settled)
 
@@ -54,7 +54,7 @@ This file is the resume point for every agent session working on the AWS backend
 - Realtime: Node 22 Lambda behind API Gateway WebSocket API, using the existing adapter `src/lambda/`. Laravel invokes it asynchronously (`PVP_REALTIME_DRIVER=lambda`). No Redis Pub/Sub subscriber in production.
 - Neon PostgreSQL 16 (Free): pooled connection for the app (`DB_OMIT_SEARCH_PATH=true`), direct connection for migrations only, separate app and migrator users.
 - Upstash Redis (Free) over TLS (`rediss://`), one logical database (`REDIS_DB=0`, `REDIS_CACHE_DB=0`), Predis client, prefixes `REDIS_PREFIX=battle-arena:laravel:` and `CACHE_PREFIX=cache:` (Audit §4).
-- Secrets in Parameter Store (`SecureString`), loaded at cold start via `bref-ssm:`: APP_KEY, app DB URL, migrator DB URL, API Redis URL, Resend API key (plus realtime Redis URL for CP-04).
+- Secrets in Parameter Store (`SecureString`), loaded at cold start: APP_KEY, app DB URL, migrator DB URL, API Redis URL, Resend API key, realtime Redis URL (CP-04).
 - S3 avatars via `PROFILES_DISK=profiles` and the Lambda execution role (no access keys, no custom endpoint in production).
 - Mail: Resend in production (D4); Mailpit SMTP locally.
 - Deployment definitions and CI/CD live in the **application** repositories.
@@ -64,11 +64,12 @@ This file is the resume point for every agent session working on the AWS backend
 ### Constraints
 
 - The local environment (`docker compose up -d --build`) must keep working; changes are configuration-driven.
-- The persistent WebSocket server (`battle-arena-realtime/src/index.ts`) must remain functional locally.
+- The persistent WebSocket server (`battle-arena-realtime/src/index.ts`) must remain functional locally (standalone / repository Dockerfile).
 - PvP must not be enabled in production: leave `GAME_FEATURE_PVP` unset or `false`.
 - Decided (D1): `game.features.pvp` master switch; closed → HTTP 403 `PVP_DISABLED`.
+- Decided (D2): Compose keeps the **Lambda adapter + Gateway Emulator** as the single default Docker environment; persistent server remains for standalone execution and tests; no parallel Docker environments; Laravel remains authoritative.
 - Decided (D4): Resend Free Tier in production; Mailpit locally.
-- Decided (D6): AWS SAM with Bref v3, defined only in `battle-arena-api`; no paid deployment platform.
+- Decided (D6): AWS SAM with Bref v3, defined only in `battle-arena-api`; no paid deployment platform. Realtime has its own SAM template in `battle-arena-realtime` (CP-04).
 - Decided (D7): API docs on locally, off by default in production (`API_DOCS_ENABLED`).
 
 ### Owner decisions
@@ -76,10 +77,10 @@ This file is the resume point for every agent session working on the AWS backend
 | # | Decision | Status | Needed by |
 |---|---|---|---|
 | D1 | `game.features.pvp` master switch; closed → HTTP 403 `PVP_DISABLED` | **decided** | CP-01 |
-| D2 | Persistent server: Compose currently runs the **Lambda adapter**. Is running the persistent server outside Compose enough? | open | CP-04 |
-| D3 | API routing: `/api/*` and `/sanctum/*` through the existing CloudFront distribution (no new cost; recommended) or custom domains | open | CP-07 / CP-08 |
+| D2 | Compose: Lambda adapter only; persistent server standalone/tests; no parallel Docker envs | **decided** | CP-04 |
+| D3 | API routing: `/api/*` and `/sanctum/*` through the existing CloudFront distribution (no new cost; recommended) or custom domains | **decided (path routing on existing distribution)** | CP-07 / CP-08 |
 | D4 | Production mail: **Resend Free Tier**; **Mailpit** locally | **decided** | CP-03 |
-| D5 | Container image or zip packaging | open | CP-06 |
+| D5 | Container image or zip packaging | **decided: zip** (Bref layers + measured `--no-dev` sizes) | CP-06 |
 | D6 | AWS SAM with Bref v3 in `battle-arena-api` only | **decided** | CP-02 |
 | D7 | API docs on locally; off by default in production (`API_DOCS_ENABLED`) | **decided** | CP-02 |
 
@@ -87,11 +88,13 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Check | Command | Last known result |
 |---|---|---|
-| API tests | `docker compose exec api php artisan test` | **645 passed** (2026-11-30, CP-03 corrective) |
-| API static analysis | `docker compose exec api vendor/bin/phpstan analyse --memory-limit=1G` | clean (2026-11-30, CP-03 corrective) |
-| Realtime | in `../battle-arena-realtime`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | 45 passed (2026-11-27) |
-| End to end | `node scripts/e2e-smoke.mjs` | 26/27, 1 known issue (2026-11-30, CP-03 corrective) |
+| API tests | `docker compose exec api php artisan test` | **645 passed** (2026-11-30, CP-04 corrective) |
+| API static analysis | `docker compose exec api vendor/bin/phpstan analyse --memory-limit=1G` | clean (2026-11-30, CP-04 corrective) |
+| Realtime | in `../battle-arena-realtime`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | **61 passed**; lint/typecheck/build clean (2026-11-30, CP-04 corrective) |
+| End to end | `node scripts/e2e-smoke.mjs` | **27/27** (2026-11-30, CP-04 corrective) |
 | Composer audit | `composer audit` (in API) | **0 advisories** (2026-11-30, CP-03 corrective) |
+| Realtime SAM | in `../battle-arena-realtime`: `sam validate --lint` | **pass** (2026-11-30, CP-04 corrective) |
+| Realtime ACL smoke | `docker cp …/acl-smoke-local.sh` + `docker compose exec redis sh /tmp/acl-smoke.sh` | **OK** on local Redis 7.4 (2026-11-30); Upstash untouched |
 
 ---
 
@@ -127,126 +130,126 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-03 — Laravel Redis, PostgreSQL and runtime secrets integration
 
-- **Status:** **completed + corrective review, committed, pushed** (2026-11-30). Branches: `feat/cp-03-runtime-config` in `battle-arena-api` and `battle-arena-infra`. **Not merged. Not deployed.**
-- **Commits:** `battle-arena-api` `d118ebf` — `feat(serverless): integrate Neon, Redis, Resend and runtime secrets`; corrective `4d29cb5` — `fix(serverless): harden ProductionRuntimeGuard for Lambda credentials`. `battle-arena-infra` `f373723` / `b0d7a11` (CP-03 base); corrective `9f7afdb` — `docs(aws): record CP-03 ProductionRuntimeGuard corrective review`.
+- **Status:** **completed and merged** into `main` (API PR #5 → `de5db88`; infra PR #5 → `24b482b`, 2026-11-30). **Not deployed.**
+- **Commits:** `battle-arena-api` `d118ebf` / corrective `4d29cb5`; `battle-arena-infra` `f373723` / `b0d7a11` / corrective `9f7afdb` / tip docs `623b5ac`.
 - **Objective and scope:** correct production configuration for Upstash, Neon, secrets, S3 and Resend. No access to production values. No AWS resources created.
-- **Repository and files:**
-  - `battle-arena-api` new: `app/Application/Config/ProductionRuntimeGuard.php`, `tests/Unit/Config/ProductionRuntimeGuardTest.php`.
-  - `battle-arena-api` changed: `config/database.php`, `config/filesystems.php`, `app/Providers/AppServiceProvider.php`, `template.yaml`, `scripts/build-lambda.sh`, `docs/AWS_SERVERLESS.md`, `.env.example`, `composer.json`, `composer.lock`, `tests/Unit/Config/SamTemplateTest.php`, `tests/Unit/Config/LambdaReadinessConfigTest.php`.
-  - `battle-arena-api` dependency: `resend/resend-php`; Symfony security bumps (`http-kernel` → 8.1.13, `mailer` → 8.1.12, `routing` → 8.1.12; related transitive updates only).
-  - `battle-arena-infra` changed: `compose.yaml` (ACL-aligned Redis/cache prefixes), `docker/api/Dockerfile` (no `config.php` in image; build disables runtime guard), `docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`.
-  - Preserved untracked: `docs/AWS_WEB_INFRASTRUCTURE_AND_CICD_EN.md`.
-- **Technical decisions:**
-  - Neon: app/console use pooled `DB_URL` + `DB_OMIT_SEARCH_PATH=true` + `DB_SSLMODE=require`; migrate uses direct migrator URL only, keeps `search_path`.
-  - Redis: Predis, DB 0/0, prefixes `battle-arena:laravel:` / `cache:`, sessions + cache on Redis, `QUEUE_CONNECTION=sync`, `PVP_REALTIME_DRIVER=lambda`.
-  - Secrets: `bref-ssm:` for APP_KEY, DB_URL, REDIS_URL, RESEND_API_KEY; never `${ssm:…}` at deploy time; **no `config:cache`** in build (refuses packaged `config.php`). Guard rejects missing, empty and unresolved `bref-ssm:` secrets.
-  - S3: `PROFILES_DISK=profiles`, bucket name only; no custom endpoint. Disk config omits key/secret/token unless `AWS_ENDPOINT` is set (local RustFS); production uses the AWS SDK default credential chain (Lambda execution role, including temporary session token).
-  - Mail: `MAIL_MAILER=resend` in production template; Compose keeps Mailpit SMTP.
-  - Fail-fast: `ProductionRuntimeGuard` on Lambda production boot (skipped when `PRODUCTION_RUNTIME_GUARD=false` during image/package builds). Migration runtime selected by `BATTLE_ARENA_RUNTIME=migrate` (not inferred from array cache/session). DB/Redis TLS checked after URL parsing.
-- **Implementation summary:** SAM Globals encode safe production defaults; migrate sets `BATTLE_ARENA_RUNTIME=migrate`, array cache/session, and excludes Redis/Resend/S3 secrets; Compose sets the same Redis prefixes for local ACL parity.
-- **Corrective review (2026-11-30):** fixed production boot risk where Lambda-injected `AWS_ACCESS_KEY_*` / `AWS_SESSION_TOKEN` were treated as forbidden static disk credentials; tightened secret emptiness checks; explicit migrate designation; TLS after URL parse. Modified: `ProductionRuntimeGuard.php`, `config/filesystems.php`, `template.yaml`, guard/Lambda/SAM tests, `docs/AWS_SERVERLESS.md`.
-- **Tests and results:**
+- **Repository and files:** see prior CP-03 entry details (ProductionRuntimeGuard, SAM Globals, Compose Redis prefixes, Resend, Symfony advisories).
+- **Technical decisions:** Neon pooled/direct; Redis Predis DB 0/0 with ACL-aligned prefixes; `bref-ssm:` cold-start secrets; S3 role credentials; Resend in production; fail-fast ProductionRuntimeGuard.
+- **Owner Parameter Store inventory (corrected 2026-11-30):**
 
-  | Check | CP-02 baseline | CP-03 | CP-03 corrective |
-  |---|---|---|---|
-  | API tests | 633 passed | 638 passed | **645 passed** |
-  | PHPStan | clean | clean | clean |
-  | E2E | 26/27, 1 known issue | 26/27, same | **26/27, same, 0 failed** |
-  | `composer audit` | 5 Symfony advisories | 0 advisories | **0 advisories** |
-
-- **Owner manual Parameter Store setup (before CP-07 deploy)** — create SecureString parameters in `us-east-1`. Pass only the **parameter names** into SAM (`*ParameterName`). Do **not** record values here.
-
-  | Purpose | What the value must be (description only) | Used by |
+  | Purpose | Status | Used by |
   |---|---|---|
-  | Application key | Laravel `APP_KEY` (`base64:…`) | api, console |
-  | App database URL | Neon **pooled** URL, app role, `sslmode=require` | api, console |
-  | Migrator database URL | Neon **direct** (non-pooler) URL, migrator role, `sslmode=require` | migrate only |
-  | API Redis URL | Upstash `rediss://…` for the API ACL user | api, console |
-  | Resend API key | Resend secret for transactional mail | api, console |
+  | Application key (`APP_KEY`) | **pending** (owner) | api, console |
+  | App database URL (Neon pooled) | **exists** (SecureString) | api, console |
+  | Migrator database URL (Neon direct) | **exists** (SecureString) | migrate only |
+  | API Redis URL (Upstash `rediss://`) | **exists** (SecureString) | api, console |
+  | Realtime Redis URL (Upstash `rediss://`) | **exists** (SecureString) | realtime (CP-04) |
+  | Resend API key | **pending** (owner) | api, console |
 
-  Also create a Resend account / verified From address and pass non-secret `MailFromAddress` at deploy time. Realtime Redis URL parameter remains a CP-04 owner action.
+  Only **APP_KEY** and **Resend API key** remain to create before CP-07. Pass only parameter **names** into SAM. Do not record values here.
 
 - **Remaining issues / blockers:**
-  - Parameter Store values and Resend account not created yet (owner).
+  - APP_KEY and Resend API key parameters not created yet (owner).
   - Neon app-role grants on migrator-created objects unverified (Smoke B at CP-07).
   - `bref-ssm:` resolution and IAM untested without AWS.
   - Redis ACLs not applied (CP-05).
-  - Invitation hint schema known issue (CP-04).
-- **Acceptance criteria:** met (unsafe production settings fail tests; no secret values in repo/template; local Compose works; Symfony advisories cleared; Lambda role env no longer falsely rejected).
-- **State:** CP-03 + corrective review **committed and pushed** on `feat/cp-03-runtime-config`. **Not merged. Not deployed.**
-- **Next action:** owner merge when ready; then CP-04 when explicitly requested.
+- **Acceptance criteria:** met.
+- **State:** merged to `main`. **Not deployed.**
+- **Next action:** CP-04 (done below).
 
 ## CP-04 — Node.js Realtime Lambda production readiness
 
-- **Status:** pending (next).
-- **Objective and scope:** make the existing Lambda adapter deployable. No deployment.
-- **Repository and files:** `battle-arena-realtime`: `src/lambda/{handler,config,core,registry}.ts`, `src/config/env.ts`, `src/redis/client.ts`, `src/presence/onlineStore.ts`, `src/protocol/schemas.ts`, `package.json`, new deployment definition, `tests/`. `battle-arena-infra`: `docker/realtime/Dockerfile`.
-- **Technical decisions:** no game logic in Node; secrets loaded during async initialisation and cached; fail if the Redis URL is missing in Lambda (D2 open). Ref: Audit §6.3.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** AWS SDK clients are dev dependencies; Redis connect timeout; presence entries never expire; connection limits are not atomic; invitation hint schema rejects `status`; client heartbeat within the 10-minute idle limit is unverified; IAM definitions; optional shared connection orchestration (can be deferred).
-- **Acceptance criteria:** lint, typecheck, tests and build pass; persistent server still starts and passes its tests; artifact runs in the local environment; e2e passes.
-- **Next action:** when the owner explicitly requests CP-04.
+- **Status:** **completed + corrective review** (2026-11-30). Corrective on realtime **committed and pushed** (`362b9c8`). API presence `f921c49` on branch. **Not merged. Not deployed.**
+- **Commits (base):** realtime `d660bbf`; infra `4c891f8` / `06d1c30` / `df51304` / `391d5f7`.
+- **Commits (corrective):** realtime `362b9c8`; API presence `f921c49`.
+- **Objective and scope:** make the existing Lambda adapter deployable. No deployment. Audit §6.3. Decision D2 applied.
+- **Implementation summary (base):** async SSM Redis URL + cache; TLS/timeouts; atomic Lua limits/presence; invitation `status`; SAM WebSocket + IAM + 7-day logs.
+- **Corrective review (2026-11-30):**
+  1. **SAM:** `IntegrationMethod: POST` on WebSocket Lambda proxy integration; regression test in `tests/unit/samTemplate.test.ts`.
+  2. **ACL:** removed `HGET` from presence disconnect Lua (`HINCRBY` only); inventory in `docs/REDIS_ACL_CP04.md`; validated on disposable Compose Redis 7.4 (`scripts/acl-smoke-local.sh`) — Upstash untouched.
+  3. **Lambda reliability:** SSM ≤3s + Redis connect ≤3s + ready ≤2s; `disableOfflineQueue`; destroy client on failed bootstrap; reconnect capped at 2.
+  4. **Presence visibility:** Laravel reads expiry ZSET via `ZRANGEBYSCORE` (live scores only); logout `ZREM`s expiry. No polling. Laravel remains authoritative for eligibility/busy filtering.
+- **Corrective files:** realtime `template.yaml`, handler/client/onlineStore, ACL docs/smoke, tests; api `config/pvp.php`, `PvpOnlineOpponentsService`, `PvpPresenceClearService`, tests; infra checkpoint.
+- **ACL for CP-05** (`docs/REDIS_ACL_CP04.md`): realtime §4.2 + `+eval` + `~battle-arena:presence:expiry` (no `+hget`); API §4.1 + `~battle-arena:presence:expiry` + `+zrangebyscore` + `+zrem`.
+- **Tests and results (corrective):**
+
+  | Check | Result |
+  |---|---|
+  | Realtime lint/typecheck/build | clean |
+  | Realtime tests | **61 passed** |
+  | `sam validate --lint` | **pass** |
+  | Local ACL smoke (Compose Redis) | **OK** |
+  | API tests | **645 passed** |
+  | PHPStan | clean |
+  | E2E | **27/27** |
+
+- **Remaining issues / blockers:** **not merged to `main`**. API/realtime/infra feature branches unmerged. Production heartbeat idle unverified; APP_KEY + Resend pending; no deploy.
+- **Acceptance criteria:** met for implementation quality; **merge still outstanding**.
+- **Next action:** owner merge when ready. CP-05 live smoke does not require merge or deploy.
 
 ## CP-05 — Production Redis ACLs and compatibility testing
 
-- **Status:** pending.
-- **Objective and scope:** apply the proposed ACLs and prove compatibility with Upstash over TLS.
-- **Repository and files:** Audit §4 (ACL commands) and §10-A (smoke tests); results recorded here. Scripts, if any, belong in an application repository.
-- **Technical decisions:** use the `resetkeys resetchannels -@all` form so existing tokens remain valid; no subcommand rules; production excludes Pub/Sub.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** `HELLO` with a username on Upstash is unconfirmed and critical; per-command billing for Lua and transactions unknown. Re-check the command lists if CP-01 to CP-04 add Redis usage.
-- **Acceptance criteria:** previous rules recorded privately for rollback; positive and negative smoke tests pass; both clients connect with TLS; no unexpected denial.
-- **Next action:** after CP-03 and CP-04. **The owner applies the ACLs or explicitly approves it.**
+- **Status:** **completed** (2026-12-01) within documented Smoke A scope. Committed + pushed on feature branches. **Not merged** to `main`.
+- **Objective and scope:** prove Upstash ACL compatibility over TLS (Audit §10-A). Predis in existing API Compose container (PHP 8.4); Node on host via `createRedisHandle`.
+- **Repository and files:** `REDIS_ACL_CP04.md`; `REDIS_ACL_CP05.md`; `acl-smoke-upstash.php`; `acl-smoke-upstash.mjs`; `acl-smoke-upstash-local-validate.ps1`; `acl-smoke-upstash-live.ps1`.
+- **Technical decisions:** temporary `cp05` keys only; no live FLUSH*/KEYS; no shared presence mutation; presence Lua only under local `presence:cp05:*`; ticket key regex before GETDEL; Redis URL via container file + Process stdin (not docker argv); `Console.InputEncoding` UTF-8 without BOM under `powershell -File`.
+- **CP-04 ACL additions (installed):** realtime — `+eval`, `~battle-arena:presence:expiry` (no `+hget`); API — `+zrangebyscore`, `+zrem`, `~battle-arena:presence:expiry`.
+- **ACL installation (owner):** both final `ACL SETUSER` OK; passwords unchanged; Parameter Store Redis SecureStrings exist.
+- **Implementation summary:** host PHP 8.3 vs Composer ≥8.4.1 → Predis executed in API container (PHP 8.4.28); prereqs before credentials; SecureString + cleanup preserved; local disposable validation **PASS**; owner live Upstash smoke **PASS** (2026-12-01).
+- **Commits:** API `4127ceb` (URL-file + cleanup); realtime `526cbb5` (live runner, local validate, Node harden, docs); prior smoke/corrective API `01153b0` / realtime `444b9d4` / `362b9c8`; infra completion checkpoint on `feat/cp-04-realtime-lambda`.
+- **Tests and results (owner-confirmed live, 2026-12-01):**
+  - Local disposable validation: **PASS**
+  - Live Predis (container PHP 8.4.28): **PASS**
+  - Live Node (`createRedisHandle`): **PASS**
+  - TLS + named ACL auth: **PASS**
+  - HELLO/AUTH: **PASS**
+  - Allowed commands + tested Lua: **PASS**
+  - Forbidden command + key-pattern: **PASS**
+  - MULTI/EXEC: **PASS**
+  - Ticket SET → GETDEL handoff + second redeem nil: **PASS**
+  - Overall live Upstash ACL smoke: **PASS**
+- **Remaining issues / deferred:**
+  - Shared production presence keys **intentionally not exercised**; presence Lua validated on disposable local Redis only.
+  - CP-04 (+ CP-05) feature branches still **not merged** to `main`.
+- **Acceptance criteria:** positive/negative live smokes pass with TLS; no unexpected denial. **Met** within Smoke A scope (presence coverage limitation documented).
+- **Next action:** owner may merge CP-04/CP-05 branches when ready. **Do not start CP-06 until owner explicitly authorizes.**
 
 ## CP-06 — Production artifact builds and validation
 
-- **Status:** pending.
-- **Objective and scope:** reproducible production artifacts, validated locally.
-- **Repository and files:** both application repositories (build configuration and CI); `battle-arena-infra/docker/` for local validation only.
-- **Technical decisions:** API built with `--no-dev` and optimized autoload (D5 open).
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** local image with dev packages has 274 MB of code, so measure the production size; verify Telescope-free boot and migrations; trim the AWS SDK if needed.
-- **Acceptance criteria:** both artifacts build in CI without secrets; sizes within Lambda limits; production-mode smoke test passes locally; no `.env`, tests or credentials inside.
-- **Next action:** after CP-02 to CP-04.
+- **Status:** **completed** (2026-12-01) for engineering validation. Committed/pushed on feature branches. **Not merged. Not deployed.**
+- **Objective and scope:** reproducible production zip artifacts under Lambda size limits; no secrets in packages.
+- **Technical decisions:** **D5 = zip** (not container/ECR). API `CodeUri: .aws-build/app`; realtime `CodeUri: .aws-build/realtime`.
+- **Implementation summary:** hardened `scripts/build-lambda.sh` (+ API zip helper/Docker helper); realtime production staging with `npm ci --omit=dev`; CI `lambda-artifact` jobs; SAM docs updated.
+- **Tests and results (2026-12-01):**
+  - API package: ~**105–129 MB** unzipped, **~20.3 MB** zip; no `.env` / `tests` / cached `config.php`.
+  - Realtime package: **23 MB** unzipped, **~5–6 MB** zip; handler present; no `src`/`tests`.
+  - Realtime `samTemplate` unit tests: **3 passed**.
+- **Acceptance criteria:** met for local/CI packaging. Deploy still later.
+- **Next action:** commit/push when owner authorizes; CP-07 owner deploy after merge.
 
 ## CP-07 — AWS deployment and CI/CD
 
-- **Status:** pending.
-- **Objective and scope:** deploy API, console, migration path and realtime, with GitHub Actions using OIDC.
-- **Repository and files:** deployment definitions and `.github/workflows/` in `battle-arena-api` and `battle-arena-realtime`. Reference pattern: the web repository's deploy workflow.
-- **Technical decisions:** temporary credentials only; deploy from `main`; least-privilege IAM (Audit §6.3); manual trigger first.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** these repositories may need OIDC subjects in GitHub's immutable format (owner/repository IDs), as the web repository did; check the account's concurrency quota and free-plan type; log retention; schedule left disabled.
-- **Acceptance criteria:** health and readiness pass; migrations run only with the migrator user; Smoke B–D pass (Audit §10); rollback documented.
-- **Next action:** after CP-05 and CP-06. **Requires explicit owner approval to deploy.**
+- **Status:** **prepared** (2026-12-01). Workflows and docs ready. **No AWS resources created. Not deployed.**
+- **Implementation summary:** `deploy-aws.yml` in API and realtime (OIDC, `main` only, `sam deploy`, optional migrate invoke); owner checklist `docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`.
+- **Remaining blockers (owner):** merge CP-04/05/06 branches; create APP_KEY + Resend SSM; create OIDC deploy roles + GitHub variables; run workflows; Smoke B–D on AWS.
+- **Acceptance criteria:** not met until successful deploy + smokes.
+- **Next action:** owner executes checklist §§1–3. **Do not deploy without explicit approval.**
 
 ## CP-08 — CloudFront API integration
 
-- **Status:** pending.
-- **Objective and scope:** connect the deployed web app to the API and WebSocket endpoints.
-- **Repository and files:** `battle-arena-web` (`docs/AWS_DEPLOYMENT.md`, `.github/workflows/deploy-aws.yml`, repository variable `VITE_API_BASE_URL`); API CORS and Sanctum settings; CloudFront configured by the owner.
-- **Technical decisions:** D3. With path routing, replace the CloudFront 403/404 SPA error mapping with a viewer-request rewrite, or API errors will return `index.html`.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** the web build currently rejects non-`https` values and expects an absolute URL; same-origin routing may need that check reviewed. Secure cookies, `PUBLIC_WS_URL` and allowed origins.
-- **Acceptance criteria:** cookie login works in the browser; mobile bearer login works; API errors keep their status codes; SPA routes still load.
-- **Next action:** after CP-07.
+- **Status:** **prepared** (2026-12-01). Console changes blocked on owner.
+- **Technical decisions:** **D3 = path routing** on existing distribution; leave `VITE_API_BASE_URL` unset for same-origin.
+- **Implementation summary:** `battle-arena-web/docs/CLOUDFRONT_API_INTEGRATION.md`; API SAM `SanctumStatefulDomains` / secure session env; web `AWS_DEPLOYMENT.md` updated.
+- **Acceptance criteria:** not met until owner wires behaviours and validates cookie/bearer/SPA.
+- **Next action:** owner checklist §4 after API deploy.
 
 ## CP-09 — Production end-to-end validation
 
-- **Status:** pending.
-- **Objective and scope:** validate production behaviour and cost.
-- **Repository and files:** `battle-arena-infra/scripts/e2e-smoke.mjs` assumes local Compose and needs configurable targets.
-- **Technical decisions:** PvP stays off in production; test PvP hints only in a non-production stage if one exists.
-- **Implementation summary:** —
-- **Tests and results:** —
-- **Remaining issues:** —
-- **Acceptance criteria:** Audit §11, including one week within 500K Redis commands and 100 Neon compute hours, log retention set and budget alerts active.
-- **Next action:** after CP-08.
+- **Status:** **prepared** (2026-12-01). Safe local checks run; production URL checks blocked.
+- **Implementation summary:** `battle-arena-infra/scripts/prod-smoke.mjs`; `e2e-smoke.mjs` accepts `EXPECT_WS_URL` / `E2E_REMOTE`; cost safeguards in owner checklist §5.
+- **Tests and results:** local `prod-smoke.mjs` **PASS** (5/5) while Compose API was up; re-run failed later when Docker Desktop was down (environment, not product regression).
+- **Acceptance criteria:** Audit §11 pending live week + production smokes after CP-07/08.
+- **Next action:** after deploy + CloudFront, run `API_BASE=https://… node scripts/prod-smoke.mjs` then full Smoke C–E.
 
 ---
 
@@ -262,3 +265,17 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-11-30 | Handover | Cursor takeover; workspace checkpoint rule added; D4 decided; CP-03 not started. |
 | 2026-11-30 | CP-03 | Runtime config (Neon/Redis/S3/Resend/SSM guard), Symfony advisories cleared, local Compose preserved. **638** tests, PHPStan clean, E2E 26/27. Committed and pushed on `feat/cp-03-runtime-config` (API `d118ebf`, infra `f373723`). Not merged/deployed. CP-04 not started. |
 | 2026-11-30 | CP-03 corrective | ProductionRuntimeGuard: SDK default S3 credential chain (keep RustFS keys), reject empty secrets, `BATTLE_ARENA_RUNTIME=migrate`, TLS after URL parse. **645** tests, PHPStan clean, composer audit 0, E2E 26/27. API `4d29cb5`, infra `9f7afdb` committed and pushed. Not merged/deployed. CP-04 not started. |
+| 2026-11-30 | Merge | CP-03 merged to `main` (API and infra PR #5 → `de5db88` / `24b482b`). |
+| 2026-11-30 | CP-04 | Realtime Lambda production readiness (SSM Redis secret, TLS/timeouts, atomic limits/presence, invitation `status`, SAM). D2 decided. **57** realtime tests; SAM validate pass; **E2E 27/27**. Committed and pushed on `feat/cp-04-realtime-lambda` (realtime `d660bbf`, infra `4c891f8`). Not merged/deployed. CP-05 not started. |
+| 2026-11-30 | CP-04 corrective | SAM `IntegrationMethod: POST`; presence Lua without HGET; local ACL smoke OK; Lambda init budget + offline-queue off; Laravel reads expiry ZSET. Realtime **61** tests; API **645**; PHPStan clean; ACL smoke OK; **E2E 27/27**. API `f921c49`; realtime corrective `362b9c8` pushed. |
+| 2026-11-30 | CP-05 | Owner applied both final Upstash ACLs (OK). Initial smokes committed (`ebfac37` / `0d4824e`). |
+| 2026-11-30 | CP-05 smoke corrective | Safety fixes (no live FLUSH*/KEYS/shared presence; unique ids; build-before-ticket; sanitized errors; key ACL tests; SecureString runbook). Local disposable validation **PASS**. Commits: API `01153b0`, realtime `444b9d4`. Live Upstash **not run**. CP-05 **not completed**. CP-06 not started. |
+| 2026-12-01 | CP-05 final safety | Ticket-key regex before GETDEL; timeouts on negatives/cleanup; connect in try/finally; live runner `acl-smoke-upstash-live.ps1` (complete rediss:// SecureString). Local validation **PASS**. Uncommitted. Live **not run**. CP-05 **not completed**. |
+| 2026-12-01 | CP-05 live attempt | Owner authorized SSM read + live smoke. Local validation re-**PASS**. **Blocked:** AWS CLI missing on agent host. No credentials retrieved. Live **not run**. CP-05 **not completed**. CP-06 not started. |
+| 2026-12-01 | AWS CLI install | AWS CLI v2 User MSI installed (2.43.1). `sts get-caller-identity` → **NoCredentials**. Live still blocked pending owner auth (`aws login` / SSO). CP-05 **not completed**. |
+| 2026-12-01 | CP-05 container runner | Host PHP 8.3 vs Composer ≥8.4.1 → Predis in API Compose container (PHP 8.4); URL via stdin file (no argv); BOM fix for `powershell -File`. Local disposable validation **PASS**. Live **not run** at that step. Uncommitted. |
+| 2026-12-01 | CP-05 live PASS | Owner live Upstash smoke **PASS** (Predis container PHP 8.4.28 + host Node; TLS/ACL/HELLO/Lua/denials/MULTI/ticket handoff). Presence shared keys deferred (local-only). Checkpoint + `REDIS_ACL_CP05.md` marked **completed**. CP-06 **not started**. |
+| 2026-12-01 | CP-05 commit/push | API `4127ceb`; realtime `526cbb5`; infra checkpoint commit on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. CP-06 **not started**. |
+| 2026-12-01 | CP-06–09 prep | D5 zip decided; API/realtime artifacts measured under budget; CI artifact jobs + deploy workflows; CloudFront/Sanctum docs; prod-smoke local PASS. Owner checklist written. AWS resource creation blocked on owner. |
+| 2026-12-01 | CP-06–09 commit/push | API `9d77293`; realtime `e7cc0a6`; web `b0a1c3a` (`feat/cp-08-cloudfront-api-docs`); infra checkpoint + checklist on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. |
+| 2026-12-01 | PR consolidation | Owner authorized commit/push + PRs for CP-04–09. IAM roles Api/Realtime-Deploy **already exist** (verify only). Deploy workflows remain `workflow_dispatch` only. |
