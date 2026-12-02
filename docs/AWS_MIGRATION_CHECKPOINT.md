@@ -1,8 +1,10 @@
-# AWS Migration Checkpoint
+# AWS Migration Checkpoint (local Compose parity — historical)
 
-**Date:** 2026-11-27 · **Status:** local production-parity environment complete; nothing provisioned in AWS; changes committed on branch `feat/aws-local-parity`, not yet merged into `main`.
+**Date:** 2026-11-27 · **Status:** local production-parity environment complete. This file records the **local Docker** AWS-parity work. It is **not** the live AWS deploy resume document.
 
-There is **one** local development environment (`battle-arena-infra/compose.yaml`). It is both the daily dev environment and the simulation of the proposed AWS production architecture. There are no profiles, overlays or parallel environments.
+**Live production deployment state:** [`aws/AWS_DEPLOYMENT_CHECKPOINT.md`](./aws/AWS_DEPLOYMENT_CHECKPOINT.md) · owner checklist: [`aws/OWNER_MANUAL_AWS_CHECKLIST.md`](./aws/OWNER_MANUAL_AWS_CHECKLIST.md).
+
+There is **one** local development environment (`battle-arena-infra/compose.yaml`). It is both the daily dev environment and the simulation of the AWS production architecture. There are no profiles, overlays or parallel environments.
 
 ```bash
 cd battle-arena-infra

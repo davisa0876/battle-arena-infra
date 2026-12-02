@@ -8,10 +8,15 @@ Do **not** paste secret **values** into chat, git, or this public infra reposito
 
 - [x] Upstash ACLs applied; live Smoke A **PASS** (CP-05)
 - [x] Web S3 + CloudFront + `BattleArena-Web-Deploy` OIDC role exist
+- [x] Realtime stack **CREATE_COMPLETE**
 - [x] **`BattleArena-Api-Deploy` and `BattleArena-Realtime-Deploy` IAM roles already created** (owner) — **verify** trust + permissions below; do not recreate
-- [ ] Merge feature-branch PRs to `main` (merge order in the session report)
-- [ ] Create SSM SecureStrings still pending: **APP_KEY**, **Resend API key**
-- [ ] Confirm Neon pooled (app) + direct (migrator) URLs and app-role grants on migrator-created objects
+- [x] Empty-DB migrate + ConsoleFunction realtime env fixes merged to API `main` (PR #11–#13)
+- [ ] Merge Redis/PokéAPI array-cache isolation (+ docs) to API `main`, then redeploy API
+- [ ] Owner-approved targeted Redis purge of legacy `pokeapi:*` if still over ~250 MB quota
+- [ ] Resume catalog init to national COMPLETE + validate
+- [ ] Confirm APP_KEY + Resend SecureStrings and Neon app-role grants
+- [ ] CloudFront `/api*` + `/sanctum*` wired and smoked (CP-08)
+- [ ] Live prod-smoke (CP-09)
 
 ## 1. Parameter Store (`us-east-1`)
 
@@ -19,12 +24,14 @@ SecureString parameters (pass **names** into SAM only):
 
 | Purpose | Status | Typical name pattern (confirm in console) |
 |---|---|---|
-| APP_KEY | **pending create** | e.g. `/battle-arena/production/app-key` |
+| APP_KEY | confirm exists | e.g. `/battle-arena/production/app-key` |
 | App DB URL (Neon pooled) | exists | (owner’s existing name) |
 | Migrator DB URL (Neon direct) | exists | (owner’s existing name) |
 | API Redis URL | exists | (owner’s existing name) |
 | Realtime Redis URL | exists | (owner’s existing name) |
-| Resend API key | **pending create** | e.g. `/battle-arena/production/resend-api-key` |
+| Resend API key | confirm exists | e.g. `/battle-arena/production/resend-api-key` |
+
+Never document real passwords or tokens. App uses **pooled** Neon; migrator uses **direct**. Dedicated app vs migrator DB roles.
 
 ## 2. IAM — verify existing OIDC deploy roles
 
@@ -36,29 +43,17 @@ SecureString parameters (pass **names** into SAM only):
 | `BattleArena-Api-Deploy` | `arn:aws:iam::555703939808:role/BattleArena-Api-Deploy` |
 | `BattleArena-Realtime-Deploy` | `arn:aws:iam::555703939808:role/BattleArena-Realtime-Deploy` |
 
-Region: **`us-east-1`**. Stack names used by workflows: **`battle-arena-api`**, **`battle-arena-realtime`**.
+Region: **`us-east-1`**. Stack names: **`battle-arena-api`**, **`battle-arena-realtime`**.
 
 ### Trust policy (immutable GitHub OIDC `sub`)
 
 Provider: `token.actions.githubusercontent.com`. Audience: `sts.amazonaws.com`.
 
-Fetch current customization (must match trust `sub`):
-
-```bash
-curl -sS https://api.github.com/repos/davisa0876/battle-arena-api/actions/oidc/customization/sub
-curl -sS https://api.github.com/repos/davisa0876/battle-arena-realtime-websocket/actions/oidc/customization/sub
-```
-
-Exact `sub` values (`use_immutable_subject: true`, confirmed via GitHub OIDC API 2026-12-01):
+Exact `sub` values (`use_immutable_subject: true`):
 
 ```text
 repo:davisa0876@136485069/battle-arena-api@1469337017:ref:refs/heads/main
 repo:davisa0876@136485069/battle-arena-realtime-websocket@1472362338:ref:refs/heads/main
-```
-
-Web reference (already working):
-
-```text
 repo:davisa0876@136485069/battle-arena-web@1469340881:ref:refs/heads/main
 ```
 
@@ -89,38 +84,30 @@ Do **not** attach `environment:` to deploy jobs without updating `sub`.
 
 ### Permissions to verify on `BattleArena-Api-Deploy`
 
-Least privilege for `sam deploy` of stack `battle-arena-api` (adjust if owner used tighter resource ARNs):
-
-- CloudFormation: create/update/describe stack `battle-arena-api` (+ changeset APIs SAM uses)
-- S3: SAM artifact bucket (`resolve-s3`) — list/put/get on the managed SAM bucket for this account/region
-- IAM: pass/create roles named by the stack (ApiRole/ConsoleRole/MigrateRole) — prefer `iam:PassRole` only on those roles after first deploy
-- Lambda: create/update functions `${stack}-api|console|migrate`, invoke migrate for optional workflow step
-- API Gateway v2 HTTP API + integrations/routes/stages for the stack
-- Logs: create/manage log groups `/aws/lambda/${stack}-*`
-- SSM: `ssm:GetParameters` / `GetParameter` **only** on the five API-related parameter ARNs (APP_KEY, app DB, Redis API, Resend; migrator for migrate function only via stack roles — deploy role typically needs read to validate template params if used, otherwise not)
-- **No** wildcard `*` on unrelated accounts/resources; **no** `iam:*` account-wide
+- CloudFormation on stack `battle-arena-api` (+ SAM changeset APIs)
+- S3: SAM artifact bucket for this account/region
+- IAM: pass/create stack roles (ApiRole/ConsoleRole/MigrateRole)
+- Lambda: create/update `${stack}-api|console|migrate`; invoke migrate + console for workflows
+- API Gateway v2 HTTP API (+ TagResource may be denied by SCP — see troubleshooting)
+- Logs: `/aws/lambda/${stack}-*`
+- SSM read only for needed parameter ARNs
+- **No** account-wide `iam:*`
 
 ### Permissions to verify on `BattleArena-Realtime-Deploy`
 
-- CloudFormation on stack `battle-arena-realtime`
-- S3 SAM artifacts
-- IAM pass/create for RealtimeRole
-- Lambda create/update `${stack}-realtime`
-- API Gateway v2 **WebSocket** API/routes/integrations/stages/deployments
-- Logs for `/aws/lambda/${stack}-realtime`
-- SSM read for the **realtime Redis** parameter name only
+- CloudFormation on `battle-arena-realtime`; SAM S3; RealtimeRole; WebSocket API; logs; SSM for realtime Redis only
 
 ## 3. GitHub Actions variables (not secrets)
 
 | Repository | Variable | Exact purpose / example shape |
 |---|---|---|
 | `battle-arena-api` | `AWS_API_DEPLOY_ROLE_ARN` | `arn:aws:iam::555703939808:role/BattleArena-Api-Deploy` |
-| `battle-arena-api` | `AWS_API_SAM_PARAMETER_OVERRIDES` | Space-separated `Key=Value` (no secret **values**). Realtime is live — use exact `RealtimeFunctionName=battle-arena-realtime-realtime` and `PublicWebSocketUrl=wss://3sz6nrg8e9.execute-api.us-east-1.amazonaws.com/prod`. Full template + validator: `battle-arena-api/docs/API_PRODUCTION_DEPLOY.md` + `scripts/validate-sam-parameter-overrides.sh`. |
+| `battle-arena-api` | `AWS_API_SAM_PARAMETER_OVERRIDES` | Space-separated `Key=Value`. Use live `RealtimeFunctionName=battle-arena-realtime-realtime` and `PublicWebSocketUrl=wss://3sz6nrg8e9.execute-api.us-east-1.amazonaws.com/prod`. Full template: `battle-arena-api/docs/API_PRODUCTION_DEPLOY.md` |
 | `battle-arena-realtime-websocket` | `AWS_REALTIME_DEPLOY_ROLE_ARN` | `arn:aws:iam::555703939808:role/BattleArena-Realtime-Deploy` |
 | `battle-arena-realtime-websocket` | `AWS_REALTIME_SAM_PARAMETER_OVERRIDES` | e.g. `RedisRealtimeUrlParameterName=/… AllowedOrigins=https://d1khw7zf8fdoya.cloudfront.net AllowMissingOrigin=true` |
 | `battle-arena-web` | `VITE_API_BASE_URL` | **Leave unset** for same-origin `/api` after CP-08 |
 
-Public web identifiers (already in web workflow):
+Public web identifiers:
 
 | Item | Value |
 |---|---|
@@ -128,16 +115,21 @@ Public web identifiers (already in web workflow):
 | Distribution ID | `E1D1NEBK0D9NVR` |
 | Web bucket | `battle-arena-production-web-555703939808-us-east-1-an` |
 
-## 4. Deploy order (manual `workflow_dispatch` from `main` only)
+## 4. Deploy / migrate / init order (`workflow_dispatch` from `main` only)
 
-Merging to `main` runs **CI only**. Deploy workflows are **`workflow_dispatch` only** — merge does **not** auto-deploy.
+Merging to `main` runs **CI only**. Deploy workflows are **`workflow_dispatch` only**.
 
-1. ~~Deploy realtime~~ — **CREATE_COMPLETE** (`battle-arena-realtime-realtime`, `wss://3sz6nrg8e9…/prod`)
-2. Set API GitHub variables (role ARN + overrides) — see `API_PRODUCTION_DEPLOY.md`
-3. Actions → **Deploy API to AWS** on `main` (optional `run_migrations`) — needs `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND` (already in workflow)
-4. Smoke B–D (audit §10) against production URLs
-5. CloudFront §5, then web redeploy if needed
-6. `API_BASE=https://d1khw7zf8fdoya.cloudfront.net node scripts/prod-smoke.mjs` (from infra)
+1. ~~Deploy realtime~~ — **CREATE_COMPLETE**
+2. Confirm API GitHub variables + SSM names
+3. Actions → **Deploy API to AWS** (prefer dedicated migrate workflow over deploy-time migrate)
+4. Actions → **Migrate API database (AWS)**
+5. If Redis over quota: dry-run then `--execute` `cache:purge-pokeapi` (**owner approval**; never FLUSH*)
+6. Actions → **Init production catalog data (AWS)** until `BA_STATUS=COMPLETE` + validate
+7. Execute-api smoke (`/api/health`, creatures list)
+8. CloudFront §5, then web redeploy if needed
+9. `API_BASE=https://d1khw7zf8fdoya.cloudfront.net node scripts/prod-smoke.mjs` (from infra)
+
+Details: `battle-arena-api/docs/PRODUCTION_MIGRATE_AND_INIT.md`.
 
 ## 5. CloudFront (existing distribution) — CP-08
 
@@ -145,19 +137,35 @@ Merging to `main` runs **CI only**. Deploy workflows are **`workflow_dispatch` o
 2. Behaviours (order): `/api*` → API; `/sanctum*` → API; default `*` → S3/SPA  
    Cache: **CachingDisabled** on API behaviours; all methods
 3. SPA 403/404 → `index.html` must **not** apply to `/api*` / `/sanctum*`
-4. SAM: `AppUrl` / `FrontendOrigins` / `SanctumStatefulDomains` = `d1khw7zf8fdoya.cloudfront.net` (https origins / host as required)
+4. SAM: `AppUrl` / `FrontendOrigins` / `SanctumStatefulDomains` = `d1khw7zf8fdoya.cloudfront.net`
 5. Keep `VITE_API_BASE_URL` unset; redeploy web via **Deploy web to AWS**
 
 ## 6. Cost safeguards
 
 - [ ] AWS Budgets alerts active
-- [ ] Lambda log retention **7 days** (templates set this)
+- [ ] Lambda log retention **7 days**
 - [ ] No EventBridge schedules; `GAME_FEATURE_PVP=false`
 - [ ] Uptime monitors use `/api/health` only (not `/api/ready`)
+- [ ] Upstash storage under free quota (~250 MB); no bulk external API JSON in Redis
 - [ ] After one week: Upstash &lt; 500K commands; Neon &lt; 100 CU-hours
+- [ ] No additional paid infrastructure
 
-## 7. Agent stop lines
+## 7. Common errors (quick reference)
+
+| Error | Fix direction |
+|---|---|
+| CloudFormation `ROLLBACK_COMPLETE` | Delete failed stack (owner), fix cause, redeploy |
+| API Gateway `TagResource` AccessDenied | SCP/tagging workaround — see API deploy doc |
+| OIDC `AssumeRoleWithWebIdentity` failure | Align trust `sub` + role ARN variable |
+| Missing GitHub Actions repository variables | Set deploy role ARN + SAM overrides |
+| Invalid `PUBLIC_WS_URL` | Must be `wss://…`; Console must receive same env as Api |
+| Placeholder Neon credentials | Put real pooled/direct URLs in SSM SecureStrings |
+| Upstash `ERR DB capacity quota exceeded` | Redeploy array PokéAPI cache; targeted `cache:purge-pokeapi`; resume init |
+
+Full table: `battle-arena-api/docs/API_PRODUCTION_DEPLOY.md`.
+
+## 8. Agent stop lines
 
 - Creating/deleting IAM roles, stacks, budgets, or CloudFront changes without owner request
 - Reading/writing SSM SecureString **values**
-- `sam deploy` / production `workflow_dispatch` without explicit owner approval
+- `sam deploy` / production `workflow_dispatch` / Redis purge `--execute` without explicit owner approval

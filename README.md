@@ -1,6 +1,6 @@
 # Battle Arena Infrastructure
 
-One local Docker Compose environment for daily development **that mirrors the proposed AWS production architecture**: Laravel runs as a Bref Lambda function behind an API Gateway emulator, realtime runs as an event-driven Node.js Lambda behind a WebSocket API emulator, and the React app is served as a static production build.
+One local Docker Compose environment for daily development **that mirrors the AWS production architecture**: Laravel runs as a Bref Lambda function behind an API Gateway emulator, realtime runs as an event-driven Node.js Lambda behind a WebSocket API emulator, and the React app is served as a static production build.
 
 **This repository is responsible for creating the local environment: start here to run the project locally.**
 
@@ -13,8 +13,11 @@ docker compose up -d --build
 
 Documentation:
 
-- [`docs/AWS_MIGRATION_CHECKPOINT.md`](docs/AWS_MIGRATION_CHECKPOINT.md): migration state, test results, limitations and next steps.
+- [`docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`](docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md): **live** AWS deploy resume state (verify stacks before treating as complete).
+- [`docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`](docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md): owner console / IAM / deploy order.
+- [`docs/AWS_MIGRATION_CHECKPOINT.md`](docs/AWS_MIGRATION_CHECKPOINT.md): historical local Compose AWS-parity notes.
 - [`BATTLE_ARENA_AWS_INFRASTRUCTURE_SPEC_EN.md`](BATTLE_ARENA_AWS_INFRASTRUCTURE_SPEC_EN.md): AWS strategy (section 19a covers this environment).
+- API runbooks (in `battle-arena-api`): `docs/AWS_SERVERLESS.md`, `docs/API_PRODUCTION_DEPLOY.md`, `docs/PRODUCTION_MIGRATE_AND_INIT.md`.
 
 ## Expected folder layout
 
@@ -47,19 +50,17 @@ C:\FREELANCE\games\
 
 ## Architecture
 
-| Production (proposed) | Local service | Implementation |
+| Production (current target) | Local service | Implementation |
 |---|---|---|
-| API Gateway HTTP API | `gateway` → host port **8000** | Local emulator (payload format 2.0) |
-| API Gateway WebSocket API | `gateway` → host port **3001**, stage `/ws` | Local emulator (`$connect`/`$default`/`$disconnect`, `@connections`) |
-| Lambda + Bref: Laravel HTTP | `api` | `bref/php-84:3`, PHP-FPM runtime, AWS Lambda Runtime Interface Emulator |
-| Lambda + Bref: artisan + EventBridge `rate(1 minute)` | `console` + `gateway` scheduler | `bref/php-84:3`, console runtime |
-| Lambda: Node.js WebSocket transport | `realtime` | `public.ecr.aws/lambda/nodejs:22`, `dist/lambda/handler.handler` |
-| S3 + CloudFront | `web` → host port **3000** | `vite build` output behind Nginx (immutable assets, SPA fallback) |
+| API Gateway HTTP API + Bref Laravel | `gateway` → host port **8000** | Local emulator (payload format 2.0) → `api` |
+| API Gateway WebSocket + Node Lambda | `gateway` → host port **3001**, stage `/ws` | Local emulator → `realtime` |
+| Lambda + Bref: artisan (manual migrate/init; schedule deferred in prod) | `console` (+ local `gateway` scheduler) | `bref/php-84:3`, console runtime |
+| S3 + CloudFront (SPA; `/api*` after CP-08) | `web` → host port **3000** | `vite build` behind Nginx |
 | Neon PostgreSQL | `postgres` | PostgreSQL 16 |
-| Upstash Redis | `redis` | Redis 7, **one logical DB (index 0)** like Upstash |
-| Amazon S3 | `minio` + `minio-init` | RustFS, private bucket `battle-arena-profiles` |
-| Email provider | `mailpit` | Mailpit |
-| SQS / DynamoDB | — | Not needed (see below) |
+| Upstash Redis (~250 MB free storage in prod) | `redis` | Redis 7, **one logical DB (index 0)** |
+| Amazon S3 (avatars) | `minio` + `minio-init` | RustFS, private bucket `battle-arena-profiles` |
+| Resend | `mailpit` | Mailpit locally |
+| SQS / DynamoDB / EventBridge (prod) | — | Not used in Phase 1–2 |
 
 ```mermaid
 flowchart LR
