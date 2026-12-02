@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-12-01 · **Next checkpoint:** owner sets API GitHub vars + confirms SSM/S3/IAM, then manual API `workflow_dispatch`
+**Last updated:** 2026-12-02 · **Next checkpoint:** owner reviews Redis/docs branch `fix/pokeapi-array-cache-isolation`, approve commit/PR/deploy, purge legacy `pokeapi:*`, resume catalog init; then CP-08 CloudFront smoke
 
 This file is the resume point for every agent session working on the AWS backend deployment.
 
@@ -32,9 +32,9 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-04 | Node.js Realtime Lambda production readiness | **completed + deployed** (realtime stack CREATE_COMPLETE) | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | **completed** (2026-12-01; live PASS within Smoke A scope) | CP-03, CP-04 |
 | CP-06 | Production artifact builds and validation | **completed** (merged via API/realtime PRs) | CP-02, CP-03, CP-04 |
-| CP-07 | AWS deployment and CI/CD | **API deploy prep ready** (realtime live; API stack not deployed; GitHub vars empty) | CP-05, CP-06 |
-| CP-08 | CloudFront API integration | **prepared** (docs + SAM cookie env; console blocked on owner) | CP-07 |
-| CP-09 | Production end-to-end validation | **prepared** (local prod-smoke PASS; live prod blocked) | CP-08 |
+| CP-07 | AWS deployment and CI/CD | **partially deployed** (realtime CREATE_COMPLETE; API Lambdas invoked for migrate/init; catalog init **blocked** on Redis quota; Redis fix **not** on `main`/prod yet) | CP-05, CP-06 |
+| CP-08 | CloudFront API integration | **prepared** (docs + SAM cookie env; owner console wiring + smoke **not** done) | CP-07 |
+| CP-09 | Production end-to-end validation | **prepared** (local prod-smoke PASS; live prod smoke **not** done) | CP-08 |
 
 ## 3. Established context and decisions
 
@@ -42,18 +42,18 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Repository | Role | Baseline (`main`) |
 |---|---|---|
-| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` includes PR #6 (`58ac484`); **API stack not deployed**; local uncommitted API-deploy prep |
-| `battle-arena-realtime` | WebSocket transport only; no game logic | Production stack **CREATE_COMPLETE**; `main` includes CP-04–07 |
-| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | CloudFront path routing to API still owner console work after API URL exists |
+| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` includes ConsoleFunction env PR #13; Redis/PokéAPI array-cache + docs on `fix/pokeapi-array-cache-isolation` (**not merged**). API migrate/console were **invoked in production**; treat full CP-07 acceptance as open until post-fix redeploy + catalog COMPLETE + smokes |
+| `battle-arena-realtime` | WebSocket transport only; no game logic | Production stack **CREATE_COMPLETE** |
+| `battle-arena-web` | React client; static hosting deployed (S3 + CloudFront) | CloudFront `/api*` + `/sanctum*` path routing still **owner console** + smoke pending |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `main` includes PR #6 (`61519ad`); local uncommitted API-deploy checklist updates |
+| `battle-arena-infra` | **Docker Compose and documentation only** | Checkpoint/checklist updates on docs branch; no cloud provisioning code |
 
 ### Architecture (settled)
 
 - Region `us-east-1`. Laravel on Lambda with Bref v3 behind API Gateway HTTP API; scheduler/artisan as a separate console function.
 - Realtime: Node 22 Lambda behind API Gateway WebSocket API, using the existing adapter `src/lambda/`. Laravel invokes it asynchronously (`PVP_REALTIME_DRIVER=lambda`). No Redis Pub/Sub subscriber in production.
 - Neon PostgreSQL 16 (Free): pooled connection for the app (`DB_OMIT_SEARCH_PATH=true`), direct connection for migrations only, separate app and migrator users.
-- Upstash Redis (Free) over TLS (`rediss://`), one logical database (`REDIS_DB=0`, `REDIS_CACHE_DB=0`), Predis client, prefixes `REDIS_PREFIX=battle-arena:laravel:` and `CACHE_PREFIX=cache:` (Audit §4).
+- Upstash Redis (Free) over TLS (`rediss://`), one logical database (`REDIS_DB=0`, `REDIS_CACHE_DB=0`), Predis client, prefixes `REDIS_PREFIX=battle-arena:laravel:` and `CACHE_PREFIX=cache:` (Audit §4). Free-tier storage observed at **~250 MB**; bulk PokéAPI HTTP JSON must **not** use Redis (`POKEAPI_CACHE_STORE=array`).
 - Secrets in Parameter Store (`SecureString`), loaded at cold start: APP_KEY, app DB URL, migrator DB URL, API Redis URL, Resend API key, realtime Redis URL (CP-04).
 - S3 avatars via `PROFILES_DISK=profiles` and the Lambda execution role (no access keys, no custom endpoint in production).
 - Mail: Resend in production (D4); Mailpit SMTP locally.
@@ -70,7 +70,7 @@ This file is the resume point for every agent session working on the AWS backend
 - Decided (D2): Compose keeps the **Lambda adapter + Gateway Emulator** as the single default Docker environment; persistent server remains for standalone execution and tests; no parallel Docker environments; Laravel remains authoritative.
 - Decided (D4): Resend Free Tier in production; Mailpit locally.
 - Decided (D6): AWS SAM with Bref v3, defined only in `battle-arena-api`; no paid deployment platform. Realtime has its own SAM template in `battle-arena-realtime` (CP-04).
-- Decided (D7): API docs on locally, off by default in production (`API_DOCS_ENABLED`).
+- Decided (D7): API docs on locally; production docs require **owner approval** (`API_DOCS_ENABLED`). SAM currently ships `true` after an approved enablement branch — do not flip without approval. Prefer Try-it-out against HTTP API execute-api origin (`OPENAPI_SERVER_URL`), not CloudFront, until CP-08 is verified.
 
 ### Owner decisions
 
@@ -82,7 +82,8 @@ This file is the resume point for every agent session working on the AWS backend
 | D4 | Production mail: **Resend Free Tier**; **Mailpit** locally | **decided** | CP-03 |
 | D5 | Container image or zip packaging | **decided: zip** (Bref layers + measured `--no-dev` sizes) | CP-06 |
 | D6 | AWS SAM with Bref v3 in `battle-arena-api` only | **decided** | CP-02 |
-| D7 | API docs on locally; off by default in production (`API_DOCS_ENABLED`) | **decided** | CP-02 |
+| D7 | API docs on locally; production exposure only with owner approval (`API_DOCS_ENABLED`) | **decided** (template currently enabled — revisit before public launch) | CP-02 |
+| D8 | PokéAPI bulk HTTP cache isolated from Upstash (`array` store + targeted purge) | **decided** (code on Redis fix branch; prod redeploy pending) | catalog init |
 
 ### Standard test commands (from `battle-arena-infra`, Docker running)
 
@@ -229,12 +230,12 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-07 — AWS deployment and CI/CD
 
-- **Status:** **API deploy prep** (2026-12-01). Realtime stack **CREATE_COMPLETE**. API SAM/workflow ready; **API stack not deployed**.
-- **Implementation summary:** API `deploy-aws.yml` validates overrides + `CAPABILITY_IAM`/`CAPABILITY_AUTO_EXPAND`; `scripts/validate-sam-parameter-overrides.sh` pins live realtime function name + `wss://` URL; runbook `battle-arena-api/docs/API_PRODUCTION_DEPLOY.md`; ProductionRuntimeGuard requires `PUBLIC_WS_URL` (`wss://`) + realtime function name.
-- **Tests and results:** `sam validate --lint` **pass**; override script good path **pass** / wrong realtime name **fail**; host PHPUnit blocked (PHP 8.3 vs ≥8.4.1) and Docker Desktop down; GH CLI unauthenticated on agent host; AWS CLI **NoCredentials**.
-- **Remaining blockers (owner):** set API GitHub Actions variables (currently empty when last checked); confirm APP_KEY + Resend SSM + private profiles bucket; verify deploy-role trust/perms; authorize commit/push of API prep; then `workflow_dispatch` API deploy.
-- **Acceptance criteria:** not met until successful API deploy + smokes.
-- **Next action:** owner completes variables/SSM/bucket/IAM, then authorizes API deploy. **Do not deploy without explicit approval.**
+- **Status:** **partially deployed / not accepted** (2026-12-02). Realtime **CREATE_COMPLETE**. API stack has been used for migrate + catalog init workflows (Console/Migrate Lambdas invoked). National catalog init **did not complete**: Upstash Redis capacity quota exceeded from legacy `pokeapi:*` keys. ConsoleFunction guard env **merged** (API PR #13 → `main` `60bd79c`). Empty-DB migrate fixes merged (PR #11/#12). PokéAPI array-cache isolation + purge + docs on `fix/pokeapi-array-cache-isolation` (**not merged**, **not redeployed**).
+- **Implementation summary:** OIDC deploy/migrate/init workflows; `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`; ProductionRuntimeGuard on Api **and** Console; migrator Neon direct URL vs app pooled URL; catalog batches emit `BA_STATUS`; PokéAPI HTTP cache must use `array` store (ADR 2026-12-02).
+- **Distinctions:** resources **deployed/invoked** ≠ CP-07 **accepted**. CloudFront API routing and cookie E2E remain unsmoked (CP-08/09). Do not invent paid infra.
+- **Remaining blockers (owner):** merge/redeploy Redis fix; owner-approved `cache:purge-pokeapi`; resume init to `BA_STATUS=COMPLETE` + validate; confirm GitHub vars/SSM/OIDC remain correct; execute-api health/catalog smoke. Then CP-08.
+- **Acceptance criteria:** not met until post-fix API redeploy, Redis under quota, catalog COMPLETE, execute-api smoke green.
+- **Next action:** owner reviews Redis/docs branch; approve commit/PR/deploy/purge/init resume. **Do not deploy without explicit approval.**
 
 ## CP-08 — CloudFront API integration
 
@@ -281,3 +282,7 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-12-01 | CP-06–09 commit/push | API `9d77293`; realtime `e7cc0a6`; web `b0a1c3a` (`feat/cp-08-cloudfront-api-docs`); infra checkpoint + checklist on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. |
 | 2026-12-01 | PR consolidation | Owner authorized commit/push + PRs for CP-04–09. IAM roles Api/Realtime-Deploy **already exist** (verify only). Deploy workflows remain `workflow_dispatch` only. |
 | 2026-12-01 | Realtime CREATE_COMPLETE | Owner reported realtime stack live. API production deploy prep (overrides validator, CAPABILITY_AUTO_EXPAND, guard + docs). **No commit/push/deploy** until owner approval. |
+| 2026-12-01 | Empty-DB migrate fix | Fresh Postgres: `migrate:status` “Migration table not found” no longer fails pre-migrate. API PR **#11** (`bbdda2b`). Shared `migrate-aws-api` concurrency. Local tests blocked (PHP/Docker). Not merged/deployed. |
+| 2026-12-02 | ConsoleFunction guard env | Catalog init failed: missing `PUBLIC_WS_URL` / realtime function on Console. Fix `fb25e63` adds SAM refs + effective-env tests. **Not deployed.** |
+| 2026-12-02 | Upstash Redis quota on catalog init | Root cause: `PokeApiClient` wrote bulky JSON to Redis (`pokeapi:*`, TTL 3600). Fix committed/pushed on `fix/pokeapi-array-cache-isolation` (`b10fb3a` + enums `066df14`). **Not merged; no prod purge/redeploy.** |
+| 2026-12-02 | Cross-repo docs sync | Updated API deploy/migrate/serverless/README/ADR/Cursor rules + infra checkpoint/checklist + web CloudFront notes for real architecture, Redis 250 MB, troubleshooting, Swagger. On API Redis branch + infra docs branch. **No commit/push/deploy** until owner approval. |
