@@ -115,7 +115,7 @@ Least privilege for `sam deploy` of stack `battle-arena-api` (adjust if owner us
 | Repository | Variable | Exact purpose / example shape |
 |---|---|---|
 | `battle-arena-api` | `AWS_API_DEPLOY_ROLE_ARN` | `arn:aws:iam::555703939808:role/BattleArena-Api-Deploy` |
-| `battle-arena-api` | `AWS_API_SAM_PARAMETER_OVERRIDES` | Space-separated `Key=Value` for SAM (no secret values), e.g. `AppKeyParameterName=/… DatabaseAppUrlParameterName=/… DatabaseMigratorUrlParameterName=/… RedisApiUrlParameterName=/… ResendApiKeyParameterName=/… AssetsBucketName=… RealtimeFunctionName=battle-arena-realtime-realtime AppUrl=https://d1khw7zf8fdoya.cloudfront.net FrontendOrigins=https://d1khw7zf8fdoya.cloudfront.net PublicWebSocketUrl=wss://…/prod MailFromAddress=noreply@… SanctumStatefulDomains=d1khw7zf8fdoya.cloudfront.net SessionDomain=` |
+| `battle-arena-api` | `AWS_API_SAM_PARAMETER_OVERRIDES` | Space-separated `Key=Value` (no secret **values**). Realtime is live — use exact `RealtimeFunctionName=battle-arena-realtime-realtime` and `PublicWebSocketUrl=wss://3sz6nrg8e9.execute-api.us-east-1.amazonaws.com/prod`. Full template + validator: `battle-arena-api/docs/API_PRODUCTION_DEPLOY.md` + `scripts/validate-sam-parameter-overrides.sh`. |
 | `battle-arena-realtime-websocket` | `AWS_REALTIME_DEPLOY_ROLE_ARN` | `arn:aws:iam::555703939808:role/BattleArena-Realtime-Deploy` |
 | `battle-arena-realtime-websocket` | `AWS_REALTIME_SAM_PARAMETER_OVERRIDES` | e.g. `RedisRealtimeUrlParameterName=/… AllowedOrigins=https://d1khw7zf8fdoya.cloudfront.net AllowMissingOrigin=true` |
 | `battle-arena-web` | `VITE_API_BASE_URL` | **Leave unset** for same-origin `/api` after CP-08 |
@@ -132,11 +132,12 @@ Public web identifiers (already in web workflow):
 
 Merging to `main` runs **CI only**. Deploy workflows are **`workflow_dispatch` only** — merge does **not** auto-deploy.
 
-1. Actions → **Deploy realtime to AWS** → note `WebSocketUri`, `RealtimeFunctionName`
-2. Actions → **Deploy API to AWS** (fill overrides including those outputs; optional `run_migrations`)
-3. Smoke B–D (audit §10) against production URLs
-4. CloudFront §5, then web redeploy if needed
-5. `API_BASE=https://d1khw7zf8fdoya.cloudfront.net node scripts/prod-smoke.mjs` (from infra)
+1. ~~Deploy realtime~~ — **CREATE_COMPLETE** (`battle-arena-realtime-realtime`, `wss://3sz6nrg8e9…/prod`)
+2. Set API GitHub variables (role ARN + overrides) — see `API_PRODUCTION_DEPLOY.md`
+3. Actions → **Deploy API to AWS** on `main` (optional `run_migrations`) — needs `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND` (already in workflow)
+4. Smoke B–D (audit §10) against production URLs
+5. CloudFront §5, then web redeploy if needed
+6. `API_BASE=https://d1khw7zf8fdoya.cloudfront.net node scripts/prod-smoke.mjs` (from infra)
 
 ## 5. CloudFront (existing distribution) — CP-08
 

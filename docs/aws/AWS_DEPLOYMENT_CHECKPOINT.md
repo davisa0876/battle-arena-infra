@@ -1,6 +1,6 @@
 # Battle Arena — AWS Backend Deployment Checkpoint
 
-**Last updated:** 2026-12-01 · **Next checkpoint:** merge PRs + owner verify IAM/SSM/CloudFront (deploy still manual)
+**Last updated:** 2026-12-01 · **Next checkpoint:** owner sets API GitHub vars + confirms SSM/S3/IAM, then manual API `workflow_dispatch`
 
 This file is the resume point for every agent session working on the AWS backend deployment.
 
@@ -29,10 +29,10 @@ This file is the resume point for every agent session working on the AWS backend
 | CP-01 | PvP feature gate enforcement | **completed, merged** | CP-00 |
 | CP-02 | Laravel Bref and serverless configuration | **completed, merged** (includes CP-01) | CP-01 |
 | CP-03 | Laravel Redis, PostgreSQL and runtime secrets integration | **completed, merged** | CP-02 |
-| CP-04 | Node.js Realtime Lambda production readiness | **not merged** (corrective committed + pushed) | CP-00 |
+| CP-04 | Node.js Realtime Lambda production readiness | **completed + deployed** (realtime stack CREATE_COMPLETE) | CP-00 |
 | CP-05 | Production Redis ACLs and compatibility testing | **completed** (2026-12-01; live PASS within Smoke A scope) | CP-03, CP-04 |
-| CP-06 | Production artifact builds and validation | **completed** (zip packaging; pushed on feature branches) | CP-02, CP-03, CP-04 |
-| CP-07 | AWS deployment and CI/CD | **prepared** (workflows ready; OIDC roles **exist** — verify trust/perms; deploy manual) | CP-05, CP-06 |
+| CP-06 | Production artifact builds and validation | **completed** (merged via API/realtime PRs) | CP-02, CP-03, CP-04 |
+| CP-07 | AWS deployment and CI/CD | **API deploy prep ready** (realtime live; API stack not deployed; GitHub vars empty) | CP-05, CP-06 |
 | CP-08 | CloudFront API integration | **prepared** (docs + SAM cookie env; console blocked on owner) | CP-07 |
 | CP-09 | Production end-to-end validation | **prepared** (local prod-smoke PASS; live prod blocked) | CP-08 |
 
@@ -42,11 +42,11 @@ This file is the resume point for every agent session working on the AWS backend
 
 | Repository | Role | Baseline (`main`) |
 |---|---|---|
-| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` `de5db88`; `feat/cp-04-corrective-review` tip `9d77293` (CP-06/07 artifact + deploy workflow; **not merged**) |
-| `battle-arena-realtime` | WebSocket transport only; no game logic | `main` `fead45c`; `feat/cp-04-realtime-lambda` tip `e7cc0a6` (CP-06/07 artifact + deploy workflow; **not merged**) |
-| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | `main` `fba284e`; `feat/cp-08-cloudfront-api-docs` tip `b0a1c3a` (**not merged**) |
+| `battle-arena-api` | Laravel 13, authoritative for rules and battles | `main` includes PR #6 (`58ac484`); **API stack not deployed**; local uncommitted API-deploy prep |
+| `battle-arena-realtime` | WebSocket transport only; no game logic | Production stack **CREATE_COMPLETE**; `main` includes CP-04–07 |
+| `battle-arena-web` | React client; static hosting already deployed (S3 + CloudFront, manual GitHub Actions workflow, `docs/AWS_DEPLOYMENT.md`) | CloudFront path routing to API still owner console work after API URL exists |
 | `battle-arena-mobile` | Expo client | not in scope |
-| `battle-arena-infra` | **Docker Compose and documentation only** | `main` `24b482b`; `feat/cp-04-realtime-lambda` tip `2cb24d7` (CP-06–09 checkpoint + owner checklist; **not merged**) |
+| `battle-arena-infra` | **Docker Compose and documentation only** | `main` includes PR #6 (`61519ad`); local uncommitted API-deploy checklist updates |
 
 ### Architecture (settled)
 
@@ -229,11 +229,12 @@ This file is the resume point for every agent session working on the AWS backend
 
 ## CP-07 — AWS deployment and CI/CD
 
-- **Status:** **prepared** (2026-12-01). Workflows and docs ready. **No AWS resources created. Not deployed.**
-- **Implementation summary:** `deploy-aws.yml` in API and realtime (OIDC, `main` only, `sam deploy`, optional migrate invoke); owner checklist `docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`.
-- **Remaining blockers (owner):** merge CP-04/05/06 branches; create APP_KEY + Resend SSM; create OIDC deploy roles + GitHub variables; run workflows; Smoke B–D on AWS.
-- **Acceptance criteria:** not met until successful deploy + smokes.
-- **Next action:** owner executes checklist §§1–3. **Do not deploy without explicit approval.**
+- **Status:** **API deploy prep** (2026-12-01). Realtime stack **CREATE_COMPLETE**. API SAM/workflow ready; **API stack not deployed**.
+- **Implementation summary:** API `deploy-aws.yml` validates overrides + `CAPABILITY_IAM`/`CAPABILITY_AUTO_EXPAND`; `scripts/validate-sam-parameter-overrides.sh` pins live realtime function name + `wss://` URL; runbook `battle-arena-api/docs/API_PRODUCTION_DEPLOY.md`; ProductionRuntimeGuard requires `PUBLIC_WS_URL` (`wss://`) + realtime function name.
+- **Tests and results:** `sam validate --lint` **pass**; override script good path **pass** / wrong realtime name **fail**; host PHPUnit blocked (PHP 8.3 vs ≥8.4.1) and Docker Desktop down; GH CLI unauthenticated on agent host; AWS CLI **NoCredentials**.
+- **Remaining blockers (owner):** set API GitHub Actions variables (currently empty when last checked); confirm APP_KEY + Resend SSM + private profiles bucket; verify deploy-role trust/perms; authorize commit/push of API prep; then `workflow_dispatch` API deploy.
+- **Acceptance criteria:** not met until successful API deploy + smokes.
+- **Next action:** owner completes variables/SSM/bucket/IAM, then authorizes API deploy. **Do not deploy without explicit approval.**
 
 ## CP-08 — CloudFront API integration
 
@@ -279,3 +280,4 @@ This file is the resume point for every agent session working on the AWS backend
 | 2026-12-01 | CP-06–09 prep | D5 zip decided; API/realtime artifacts measured under budget; CI artifact jobs + deploy workflows; CloudFront/Sanctum docs; prod-smoke local PASS. Owner checklist written. AWS resource creation blocked on owner. |
 | 2026-12-01 | CP-06–09 commit/push | API `9d77293`; realtime `e7cc0a6`; web `b0a1c3a` (`feat/cp-08-cloudfront-api-docs`); infra checkpoint + checklist on `feat/cp-04-realtime-lambda`. Pushed. Not merged/deployed. |
 | 2026-12-01 | PR consolidation | Owner authorized commit/push + PRs for CP-04–09. IAM roles Api/Realtime-Deploy **already exist** (verify only). Deploy workflows remain `workflow_dispatch` only. |
+| 2026-12-01 | Realtime CREATE_COMPLETE | Owner reported realtime stack live. API production deploy prep (overrides validator, CAPABILITY_AUTO_EXPAND, guard + docs). **No commit/push/deploy** until owner approval. |
