@@ -47,6 +47,8 @@ x-api-source: &api-source
   - ../battle-arena-api/phpunit.xml:/var/task/phpunit.xml
   # Read by tests only (deployment definition checks).
   - ../battle-arena-api/template.yaml:/var/task/template.yaml:ro
+  - ../battle-arena-api/scripts:/var/task/scripts:ro
+  - ../battle-arena-api/.github:/var/task/.github:ro
   # Local-only conveniences (never part of a Lambda artifact): tests read .env, PHPUnit caches results.
   - ../battle-arena-api/.env:/var/task/.env:ro
   - ../battle-arena-api/.phpunit.result.cache:/var/task/.phpunit.result.cache
