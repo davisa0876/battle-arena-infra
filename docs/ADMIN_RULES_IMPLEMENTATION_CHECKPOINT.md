@@ -310,3 +310,19 @@ If `pve-0.2` has 0 rows, do not run a combat import or seed in production before
 
 ### CI
 GitHub CLI is not authenticated here (`gh auth status`), and CI runs only on pull requests to `main` or pushes to `main`, so **no CI run exists** for these branches. Owner: `gh auth login` (or open the two pull requests from the pushed branches in order A then B); pull requests do not trigger deploys (`deploy-aws.yml` requires a `push` CI run on `main`).
+
+## 12. ADM-05 / ADM-06 — Vue admin module (2026-12-03)
+
+**Status:** implemented locally, committed and pushed on `76techs-portfolio` branch `feat/admin-platform` (commit `812597b`). No PR opened, nothing merged or deployed.
+
+**Delivered:** lazy `src/admin/` module: login with password, TOTP and first-time enrolment (recovery codes shown once); in-memory session (no web storage); route guard by permission (UX only, the API decides); dashboard; rules history, detail, comparison and impact preview; typed draft editor (progression locked read-only); publish and rollback with reason plus TOTP re-auth dialog and conflict/validation states; audit log. Single fetch client with CSRF header on mutations. i18n `admin.*` in en/pt.
+
+**Public site preserved:** gtag and AdSense skipped on `/admin`, `noindex,nofollow` and no canonical on admin pages, `robots.txt` `Disallow: /admin`, prerender script fails if an admin page would be prerendered.
+
+**Real results:** `vue-tsc -b` clean; Vitest 33/33 (api client, session, guard, rule fields, publish dialog, login flow); `npm run build` OK with 22 public pages prerendered and none for admin. Public pages differ from the baseline only by asset hashes and the AdSense loader guard. Lint was not run (ESLint undecided).
+
+**Not done / blockers:**
+- ADM-07 R1–R9 (CloudFront routing, API Gateway bypass protection, trusted proxy and client IP, 403/404 preservation, first-admin provisioning, flags, runbook) have **not** been worked on; they need AWS-side decisions in `ADMIN_CLOUDFRONT_ROUTING_PLAN.md`. Production admin and PvP remain disabled.
+- No browser/manual run of the admin UI against the local API yet.
+- No CI run (see §11). O1 production chart count still blocked (no credentials).
+- Deploy order unchanged: Release A, then Release B.
