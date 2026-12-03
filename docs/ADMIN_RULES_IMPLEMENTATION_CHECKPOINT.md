@@ -23,10 +23,10 @@
 | ID | Checkpoint | Status | Depends on | Repos |
 |---|---|---|---|---|
 | ADM-00 | Read-only audit and implementation plan | **completed** (plan approved 2026-12-03) | — | all (read-only) |
-| ADM-01 | Foundation and agent rules | **in progress** — implementation done; owner fresh-session load check + commit left | ADM-00 | portfolio |
+| ADM-01 | Foundation and agent rules | **in progress** — Cursor PASS, Claude Code workspace PASS (2026-12-03); direct repository-level Claude Code check + commit left | ADM-00 | portfolio |
 | ADM-02 | Admin auth, MFA, RBAC, session isolation, audit base | **completed** (owner accepted 2026-12-03; committed locally, §10) | ADM-00, D-01..D-04 | api |
 | ADM-03 | Ruleset storage and baseline migration | **completed** (owner accepted 2026-12-03; committed locally, §10) | ADM-00, D-05 | api |
-| ADM-04 | Provider cutover and snapshots | pending | ADM-03 | api |
+| ADM-04 | Provider cutover and snapshots | **implemented locally, pushed on feature branches** — release A `d9ee2b8` (`feat/adm-04-release-a`), release B `d9c6877` (`feat/admin-auth`); CI not run (no PR yet), production blocked by O1 and deploy order | ADM-03 | api |
 | ADM-05 | Admin frontend shell and read-only rules API | pending | ADM-01, ADM-02, ADM-03 | portfolio, api |
 | ADM-06 | Draft validation, publication, rollback, audit UI | pending | ADM-04, ADM-05 | api, portfolio |
 | ADM-07 | End-to-end security and deployment readiness | pending | ADM-06 | all |
@@ -149,6 +149,12 @@ Proposed in ADM-00 (need owner approval):
 - **Files modified:** `76techs-portfolio/AGENTS.md`, `76techs-portfolio/docs/DEVELOPMENT_CHECKPOINT.md`, this file. No source code changed.
 - **Checks executed:** static only — `@AGENTS.md` import present in `CLAUDE.md` and `.cursor/rules/00-agents.mdc` (`alwaysApply: true`); every path referenced in §12 exists; no secrets/identifiers in instruction or checkpoint files. `npm run build` not run (no source change).
 - **Not verifiable by the agent:** no `claude` or `cursor-agent` CLI on PATH, so a fresh-session load could not be run. Owner check: (1) open Claude Code in `76techs-portfolio`, run `/memory` — `CLAUDE.md` and imported `AGENTS.md` must be listed; (2) open the folder in Cursor, Settings → Rules — `00-agents` (Always) and `AGENTS.md` must appear; ask either tool "what is §12 of AGENTS.md about?".
+- **Verification attempt (2026-12-03):** not satisfied. A session started in the parent workspace and continued from a summary had auto-loaded only the agent memory index; no `AGENTS.md` or `CLAUDE.md`. The check still needs a new session opened in `76techs-portfolio`, and Cursor.
+- **Workspace routing (2026-12-03, owner decision):** each repository stays autonomous. The parent folder got a routing-only `AGENTS.md` (+ `CLAUDE.md` import), unversioned because the parent is not a git repository; no repository file changed. ADM-01 remains pending until loading is verified in a fresh session opened directly in `76techs-portfolio` (that session may also load the parent routing file).
+- **Verification results (2026-12-03, owner-run fresh sessions):**
+  - Cursor, opened in `76techs-portfolio`: **PASS** — `00-agents.mdc` applied automatically; `AGENTS.md` loaded as the canonical engineering instructions; stack, checkpoint protocol and Git/deployment restrictions recognized.
+  - Claude Code, workspace level (`C:\FREELANCE\games`): **PASS** — parent `CLAUDE.md` and imported routing `AGENTS.md` loaded automatically. (A first attempt earlier the same day failed because the parent files did not exist yet.)
+  - Claude Code, opened directly in `76techs-portfolio`: **pending** — the only check left, then owner commit.
 - **Observation:** the parent workspace `C:\FREELANCE\games\.cursor/rules/aws-deployment-checkpoint.mdc` is always-applied when Cursor opens the parent folder and points to the AWS checkpoint only; left unchanged (outside the portfolio repo). `AGENTS.md` §12 tells agents which checkpoint governs admin work.
 
 ### ADM-02 — Admin auth, MFA, RBAC and session isolation (api)
@@ -190,6 +196,8 @@ Proposed in ADM-00 (need owner approval):
 - **Files:** `GameRulesProvider` + implementations, `PveRulesProvider`, `GameRulesService`, `BattleRewardPolicy`, `BattleRewardService`, `BattleEligibilityPolicy`, `CreatureSelectionPolicy`, `TrainerProgressionService`, `CreatureAcquisitionService`, `CatalogSelectionPresenter`, `CreatureCombatPreviewService`, `PvpCombatService`, `PvpBattleTerminalService`, `StartPveBattleService`, `CompletePveBattleService`, `AbandonPveBattleService`, `SeedCombatDataService`, `SelectStarterRequest`, `OwnedCreatureResource`, `PvpLobbyException`; additive migration for PvE reward snapshot / ruleset id on `pve_battles` and `pvp_battles`.
 - **Acceptance:** `GET /api/game/rules` byte-compatible; rewards settled from pinned snapshot in both modes; legacy null snapshots mapped explicitly; chart pinned; progression unchanged; fail-closed on invalid active rules for new matches.
 - **Tests:** config-vs-DB parity both modes; publish between start and finish does not change outcome/reward; legacy rows; OpenAPI contract; deterministic combat tests unchanged.
+- **Plan (approved by the owner 2026-12-03; release A implemented locally, results in its §13):** `ADM_04_PLAN.md`; recommendations accepted for O1–O8. Pending owner input for O1: read-only count of production `type_effectiveness` rows per `ruleset`.
+- **Release A validation (2026-12-03, later session):** on `feat/admin-auth` (HEAD `0fc2726`, release A uncommitted). Executed: full suite 751 passed / 4 warnings / 0 failed; PostgreSQL tests 5/5 with `--fail-on-skipped` (disposable database, dropped); PHPStan clean; Pint: one pre-existing finding in unchanged lines; local coverage (O8) Domain+Application 93.11% ≥ 92%. Not executed: CI, `e2e-smoke.mjs`, any deploy or migration of the developer or production database. Details in `ADM_04_PLAN.md` §13.
 
 ### ADM-05 — Admin frontend shell and read-only API (portfolio + api)
 - **Files (portfolio):** `src/router/index.ts` (lazy `/admin` tree), `src/main.ts` (exclude admin from gtag, noindex), `src/admin/**` (layout, auth, services/adminApi.ts, products/battle-arena/{dashboard,game-rules}), `src/locales/{en,pt}.json` (admin keys), `public/robots.txt`, `vite.config.ts` (dev proxy only), `scripts/prerender.mjs` (assert no `/admin`).
@@ -226,14 +234,14 @@ Proposed in ADM-00 (need owner approval):
 
 ## 8. Blockers
 
-- ADM-01: owner confirmation that fresh Claude Code **and** Cursor sessions load the shared instructions.
+- ADM-01: Cursor and workspace-level Claude Code passed; a fresh Claude Code session opened directly in `76techs-portfolio` is still unverified.
 - ADM-05 depends on ADM-01.
 - ADM-07: requirements R1–R9 in §7.
 - Push, merge and deploy are not approved.
 
 ## 9. Exact next action
 
-Owner reviews the local commits in §10. ADM-01 stays pending until the owner confirms both tools load the rules. Next implementation checkpoint: **ADM-04** (provider cutover and snapshots), not started; start it only on owner instruction.
+Owner reviews ADM-04 release A and decides whether to commit it. Owner supplies the read-only production `type_effectiveness` count per `ruleset` (O1) before any release. Release B (`ADM_04_PLAN.md` 04.2 onwards) must not be merged before release A is deployed and migrated. No push, merge, deploy or production migration. ADM-01: only a fresh Claude Code session opened directly in `76techs-portfolio` remains, then the owner commits.
 
 ## 10. Consolidation of ADM-02 + ADM-03 (2026-12-03)
 
@@ -261,7 +269,44 @@ Owner reviews the local commits in §10. ADM-01 stays pending until the owner co
 | 3 | `battle-arena-api` | `feat/admin-auth` | `53b0be7` | `feat(rules): add versioned gameplay ruleset storage and baseline seeding (ADM-03)` |
 | 4 | `battle-arena-api` | `feat/admin-auth` | `0fc2726` | `ci: run PostgreSQL ruleset integration tests` |
 | 5 | `battle-arena-infra` | `feat/admin-platform-infra` (`origin/main` `c064018`) | `91363ca` | `chore(compose): mount API scripts and workflows for tests` |
-| 6 | `battle-arena-infra` | `feat/admin-platform-infra` | the commit that adds this file (hash noted below once made) | `docs(admin): add admin specification, checkpoint and CloudFront routing plan` |
+| 6 | `battle-arena-infra` | `feat/admin-platform-infra` | `d7c982c` (recorded after the commit; this line is the only uncommitted edit) | `docs(admin): add admin specification, checkpoint and CloudFront routing plan` |
 | 7 | `76techs-portfolio` | `feat/admin-platform` (`main` `57a50cc`) | `4cbe127` | `docs: add engineering rules and development checkpoint` |
 
 `feat/admin-platform-infra` starts at `origin/main`, whose tree equals the earlier `feat/http-errors-avatar-limits` head (already merged), so no unmerged HTTP error or avatar work is carried. Not committed, left in place: `docs/AWS_WEB_INFRASTRUCTURE_AND_CICD_EN.md`, `docs/aws/CURRENT_STATE.md`, `docs/aws/HANDOFF.md`. The obsolete `fix/halve-trainer-xp-curve` branch is kept. No suite was rerun for committing; the committed files are those verified above.
+
+## 11. Autonomous session 2026-12-03 (owner authorization: local work, feature branches, no merge/deploy/production)
+
+### ADM-01
+Cursor PASS and Claude Code workspace-level PASS recorded in §7 (ADM-01). The direct `76techs-portfolio` Claude Code check cannot be run from inside a session of this tool; **manual verification outstanding** (open Claude Code in `76techs-portfolio`, run `/memory`). It blocks nothing.
+
+### ADM-04 release A — completed and validated
+- Local development database backed up (`pg_dump -Fc`, kept outside the repositories), migrated; row fingerprints of users, XP events, owned creatures, progress, PvE/PvP battles and type chart identical before and after. `game-rules:seed-baseline --check` passes. `GET /api/game/rules` unchanged.
+- Rehearsed on a restored copy: sealing (`pve-0.1` and `neutral`), importer insert-only and idempotent (`pve-0.2` sealed on first run, 120 rows, second run writes nothing), UPDATE/DELETE/INSERT refused on sealed charts, version rows immutable.
+- **Defect found and fixed:** `TRUNCATE type_effectiveness` bypassed the row triggers. Added statement-level `BEFORE TRUNCATE` guards on both tables (migration, `down()` and PostgreSQL test updated); local database re-migrated.
+- Warnings: the four warnings came from `@`-suppressed probes in two script tests (`proc_open` of Windows-only bash paths, `unlink` of a missing file). Fixed in the tests; warnings are gone. The remaining warning seen once in the full suite did not recur (to be watched; the GD avatar test skips where GD is missing).
+- Pint: files touched by ADM-04 are clean except pre-existing debt (`CombatMovesImportService` closure captures, `CombatLogBuilder`, `StartPveBattleService`/`PvpCombatService` FQN style, `config/*`); CI keeps Pint `continue-on-error`.
+- `node scripts/e2e-smoke.mjs`: 27/27 on release A, and 27/27 again with release B and `GAME_RULES_SOURCE=database`.
+
+### ADM-04 release B — implemented locally
+- **Design decision (replaces the per-consumer conversion in `ADM_04_PLAN.md` 04.2–04.3):** `GameRulesProvider` resolves the active ruleset once per request (one joined query on pointer and ruleset, checksum verified, progression required equal to the locked shipped curve) and lays it over `game.*` in the config repository. Every consumer already reads gameplay values from config, so all see one revision with no per-consumer change and no mixed-revision reads. Operational keys, `game_rules.source` and PvP master gate are never replaced. Middleware `ApplyGameRules` on catalog, `/game/rules`, public player and the whole authenticated group; auth/health/ready are untouched. `GAME_RULES_SOURCE=config|database`, default `config`; unknown value or no usable ruleset: `503 game_rules_unavailable` (5 locales, cause logged without payload), no match row, no XP, no fallback.
+- **Pinning:** `game_ruleset_id`, `reward_snapshot` (PvE), `type_chart_version` set at start (PvP in `ready()`); the chart a turn uses is the pinned one (`neutral` when the combat version has no sealed chart; this settles the O1 "keep neutral" question for the code). Settlement pays the pinned reward and no longer re-checks eligibility against live rules (F3). Matches without a pin: PvE 10/5, PvP from its snapshot or 20/10 (`LegacyBattleRewards`). Reward minimum is 1 in schema v1. Migration `2026_12_03_400000` (idempotent, data only) pins matches started between the two releases (chart sealed at or before match creation, else neutral).
+- **Tests added:** `DatabaseSourceTest` (golden body under poisoned config, publication served next request, fail-closed 503 with no rows, unknown source, locked progression, one ruleset read per request, pinned reward across a publication with the next match refused by the new minimum, legacy reward under both sources), database-source twins of the PvE and PvP golden replays (identical events, damage, RNG, rewards), PostgreSQL provider test. Concurrency: published rows are immutable and the pointer is a single row read, so a start sees exactly one revision; verified by the single-read test, not by a two-connection race test.
+- **Results:** full suite 768 passed (7381 assertions), PHPStan no errors, PostgreSQL tests 6/6 `--fail-on-skipped`.
+
+### Commits and branches (`battle-arena-api`, pushed; no PR, no merge, no deploy)
+| Branch | Head | Content |
+|---|---|---|
+| `feat/adm-04-release-a` | `d9ee2b8` | ADM-02, ADM-03 and release A (open this PR first; deploy and migrate it before release B) |
+| `feat/admin-auth` | `d9c6877` | the above plus release B |
+
+### O1 — production type chart count
+No AWS credentials exist in this environment, so the read-only production count was **not run**; O1 stays a **production deployment blocker** for release A (decides whether production seals `pve-0.2` or stays neutral). Owner query (read-only):
+```sql
+BEGIN READ ONLY;
+SELECT ruleset, count(*) FROM type_effectiveness GROUP BY ruleset ORDER BY ruleset;
+COMMIT;
+```
+If `pve-0.2` has 0 rows, do not run a combat import or seed in production before the owner announces the chart as a rules change.
+
+### CI
+GitHub CLI is not authenticated here (`gh auth status`), and CI runs only on pull requests to `main` or pushes to `main`, so **no CI run exists** for these branches. Owner: `gh auth login` (or open the two pull requests from the pushed branches in order A then B); pull requests do not trigger deploys (`deploy-aws.yml` requires a `push` CI run on `main`).
