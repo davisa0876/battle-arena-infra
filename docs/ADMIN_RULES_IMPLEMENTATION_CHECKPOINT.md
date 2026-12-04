@@ -341,3 +341,12 @@ GitHub CLI is not authenticated here (`gh auth status`), and CI runs only on pul
 
 **Next actions:** owner opens the PRs; then ADM-08 following the runbook in `ADMIN_CLOUDFRONT_ROUTING_PLAN.md` §7.
 
+## 14. ADM-05 addendum — portfolio in the local Compose environment (2026-12-03)
+
+**Status:** implemented and validated locally (owner requirement). Nothing deployed.
+
+**Delivered:** service `76techs-portfolio` on 127.0.0.1:3002 (`docker/portfolio/`): production build behind Nginx, prerendered pages preserved, `/admin` served the empty shell with `noindex`, `/api/admin/*` proxied to `gateway` with only the admin cookie forwarded, other `/api/*` 404, health check. No new backend or database container; existing services, networks and volumes kept. Compose sets `ADMIN_ENABLED` (default `true` locally; template default stays `false`) and optional `ADMIN_ORIGIN_SECRET`. Portfolio Vite proxy default corrected to `http://localhost:8000`; duplicated `test` script key removed. Test: `scripts/portfolio-smoke.mjs`.
+
+**Real results:** `docker compose up -d --build` exit 0, container healthy; portfolio smoke 12/12 (public pages, SEO files, admin shell, cookie isolation, 401/403/404/419 as JSON, MFA enrolment, RBAC, player/admin independence, logout); `e2e-smoke.mjs` 27/27; API PHPUnit 786 OK with the new Compose environment; Vitest 33/33. Browser run: password, MFA enrolment, recovery codes, dashboard, rules history, sign out, public home page.
+
+**Not verified:** draft editing and publication in the browser; a run with `ADMIN_ORIGIN_SECRET` set through Nginx; second sign-in with an existing authenticator in the browser. Throwaway `e2e-*` accounts remain in the local database (administrators disabled).
