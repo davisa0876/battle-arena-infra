@@ -360,3 +360,9 @@ The owner opened `battle-arena-api` PR #22 (release A, `d9ee2b8`) and PR #21 (`f
 ## 16. O1 resolved — production type chart count (2026-12-03)
 
 Result reported by the owner from the read-only query in §11: `pve-0.1` 120 rows, `pve-0.2` 120 rows. O1 no longer blocks release A (replaces the O1 blocker in §11, §12, §13). The release A migration is expected to seal `pve-0.1` 120, `pve-0.2` 120 and `neutral` 0. Row counts only; chart contents were not compared.
+
+## 17. Production deploy and migration (2026-12-04 UTC)
+
+The owner merged `battle-arena-api` PR #21 (release A, B and admin together; #22 marked merged), `main` = `8a4bc50`. `deploy-aws.yml` succeeded at 01:46 with migrations skipped, so production ran the new code without the new schema (owner saw `type_chart_versions` missing). With owner approval, `migrate-aws.yml` run 47246413900 applied the four `2026_12_03_*` migrations (batch 2) successfully at 01:47. The planned A-then-B production order was not followed; all four ran together.
+
+**Not yet verified:** `type_chart_versions` rows (expected `neutral` 0, `pve-0.1` 120, `pve-0.2` 120); a PvE battle in production. **Pending:** `game-rules:seed-baseline` and `--check` on the console function. Admin enablement (ADM-08) not performed; `AdminEnabled` was not set by this session.
