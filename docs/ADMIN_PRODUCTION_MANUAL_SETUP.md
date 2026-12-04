@@ -45,7 +45,7 @@ Keep the order: step 9 before step 10, otherwise API errors reach the browser as
 Rejected managed policies: `AllViewer` and `AllViewerAndCloudFrontHeaders-2022-06` forward `Host`
 (API Gateway rejects it); the CORS, user-agent and host-only policies drop the cookie or CSRF header.
 
-**Accepted limits (read before step 9):** a URL with no page (typo, removed post) answers S3's plain
+**Accepted limits (unknown-URL behaviour accepted by the owner, 2026-12-04):** a URL with no page (typo, removed post) answers S3's plain
 403 XML instead of the home page with status 200; a friendly 404 is not possible without an error
 response, which would also rewrite API errors. Someone holding the origin secret can call the API
 Gateway directly and choose the recorded address; sign-in, MFA, CSRF, RBAC and account-keyed

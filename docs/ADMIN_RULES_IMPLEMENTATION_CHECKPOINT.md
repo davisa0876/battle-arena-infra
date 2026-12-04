@@ -395,3 +395,4 @@ Owner asked for all enablement steps. Done: `battle-arena-api` PR #23 (deploy va
 
 **State:** nothing merged, deployed or changed in AWS. Production type charts verified (§17); PvE battle in production and baseline seed still pending. **Next:** guide step 2.
 
+**Owner decision (2026-12-04):** accepted that unknown public URLs answer S3's plain 403 after guide step 9. This is not approval to merge or deploy.
