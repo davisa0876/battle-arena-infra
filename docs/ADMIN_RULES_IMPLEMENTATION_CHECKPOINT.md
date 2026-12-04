@@ -381,3 +381,17 @@ Owner asked for all enablement steps. Done: `battle-arena-api` PR #23 (deploy va
 
 **State:** PR #23 open, all 7 CI checks passed. PR #17 draft. No AWS change made. **Current step: 1 (read-only CloudFront inspection), waiting for the owner's notes.**
 
+## 20. Routing revised for the CloudFront Free plan (2026-12-04)
+
+**Inspection (owner, done):** Free flat-rate plan, WAF core protections, one S3 origin, only `Default (*)`, 403 -> `/index.html` 200, function `redirect-apex-to-www`. AWS docs checked: Free allows managed origin request policies and CloudFront Functions, five behaviours; no custom origin request policy.
+
+**Decisions:** managed `AllViewerExceptHostHeader` + `CachingDisabled` for `/api/admin/*` with `76techs-admin-edge` (overwrites `X-Admin-Viewer-IP`, keeps only the admin cookie, drops `Authorization`); API requires that header in production and no longer reads `CloudFront-Viewer-Address`; `76techs-static-router` replaces `redirect-apex-to-www` on the default behaviour (identical redirect, trailing slash/case/old pagination, admin shell); the 403 error response is removed afterwards. Accepted limit: unknown URLs answer S3 403 XML.
+
+**Found:** `/privacy-animalkidsquiz` was not prerendered and depended on the 403 mapping (now prerendered, with a test); the router guard was registered twice (fixed).
+
+**Commits:** API PR #23 `fc95156`; portfolio PR #17 `75f1a0a`; infra: functions, tests, local Nginx parity, `admin-production-db-check.sql`, rewritten guide (13 steps). `admin-spa-rewrite.js` replaced.
+
+**Real results:** edge function tests 8/8; API PHPUnit 793 OK, PHPStan clean; portfolio Vitest 34/34, build 23 pages; local container smoke all checks passed; DB check SQL executed on the local database (syntax and privileges query; local data differs from production by design). CloudFront behaviour itself is untested until applied; removal of the cookie by a function is verified only in unit tests.
+
+**State:** nothing merged, deployed or changed in AWS. Production type charts verified (§17); PvE battle in production and baseline seed still pending. **Next:** guide step 2.
+

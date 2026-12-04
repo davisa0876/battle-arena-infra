@@ -81,7 +81,7 @@ const password = randomBytes(18).toString("base64url");
 console.log("Public site");
 await check("health endpoint", async () => assert((await get("/healthz")).status === 200, "unhealthy"));
 await check("prerendered pages keep their own title and content", async () => {
-  for (const [path, title] of [["/", "76techs | Data Analyst"], ["/about", "About | 76techs"], ["/services", "Services | 76techs"], ["/blog", "Blog | 76techs"], ["/blog/tdd", "| 76techs"], ["/privacy", "Privacy Policy | 76techs"]]) {
+  for (const [path, title] of [["/", "76techs | Data Analyst"], ["/about", "About | 76techs"], ["/services", "Services | 76techs"], ["/blog", "Blog | 76techs"], ["/blog/tdd", "| 76techs"], ["/blog/tdd/", "| 76techs"], ["/blog/tdd/page/2", "| 76techs"], ["/privacy", "Privacy Policy | 76techs"], ["/privacy-animalkidsquiz", "AnimalKidsQuiz Privacy Policy"]]) {
     const res = await get(path);
     const html = await res.text();
     assert(res.status === 200 && html.includes(title) && !html.includes('<div id="app"></div>'), `${path}: ${res.status}`);
@@ -93,6 +93,9 @@ await check("SEO files are served; a missing file is 404", async () => {
   assert((await get("/sitemap.xml")).status === 200, "sitemap.xml");
   assert((await get("/assets/missing.js")).status === 404, "missing asset");
   assert((await get("/missing.png")).status === 404, "missing file");
+});
+await check("an unknown URL is an error, not the home page", async () => {
+  for (const path of ["/nope", "/blog/nope"]) assert((await get(path)).status === 404, path);
 });
 await check("administrative routes receive the empty noindex shell", async () => {
   for (const path of ["/admin", "/admin/login", "/admin/game-rules/1"]) {
