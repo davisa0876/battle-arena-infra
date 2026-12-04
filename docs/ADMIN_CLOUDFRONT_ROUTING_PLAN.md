@@ -107,8 +107,9 @@ SSM, then force new Lambda environments; admin requests fail closed in between.
 6. Deploy with `AdminEnabled=true`, sign in at once to enrol MFA, store the recovery codes offline.
 7. Run §8.
 
-`deploy-aws.yml` does not pass the two new parameters yet; add the overrides in the release that
-enables them.
+`deploy-aws.yml` passes parameters from the repository variable `AWS_API_SAM_PARAMETER_OVERRIDES`.
+After battle-arena-api PR #23 the validator accepts `AdminOriginSecretParameterName=/...` and
+`AdminEnabled=true|false` there (`true` requires the secret name).
 
 ## 8. Verification after applying (owner-approved release only)
 

@@ -366,3 +366,7 @@ Result reported by the owner from the read-only query in §11: `pve-0.1` 120 row
 The owner merged `battle-arena-api` PR #21 (release A, B and admin together; #22 marked merged), `main` = `8a4bc50`. `deploy-aws.yml` succeeded at 01:46 with migrations skipped, so production ran the new code without the new schema (owner saw `type_chart_versions` missing). With owner approval, `migrate-aws.yml` run 47246413900 applied the four `2026_12_03_*` migrations (batch 2) successfully at 01:47. The planned A-then-B production order was not followed; all four ran together.
 
 **Verified (owner query):** `type_chart_versions` has `neutral` 0, `pve-0.1` 120, `pve-0.2` 120, as expected. **Not yet verified:** a PvE battle in production. **Pending:** `game-rules:seed-baseline` and `--check` on the console function. Admin enablement (ADM-08) not performed; `AdminEnabled` was not set by this session.
+
+## 18. Admin enablement preparation (2026-12-04 UTC)
+
+Owner asked for all enablement steps. Done: `battle-arena-api` PR #23 (deploy validator accepts the optional admin parameters; local script/config tests 41 passed) and `76tech` PR #17 as **draft** (do not merge before routing). Neither merged. Not done: CloudFront inspection and routing, SSM secret, repository variable, first production administrator, enabling admin. This machine has no AWS credentials (`aws sts` reports none).
