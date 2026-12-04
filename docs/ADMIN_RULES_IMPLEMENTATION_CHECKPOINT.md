@@ -221,7 +221,7 @@ Proposed in ADM-00 (need owner approval):
 | R3 | Preserve API 403 and 404 responses without SPA HTML rewriting. | edge function and plan ready; distribution error pages unverified (release blocker) |
 | R4 | Keep `ADMIN_ENABLED` disabled in production until explicitly approved by the owner. | standing |
 | R5 | Verify the existing 92% Domain+Application coverage requirement. | met locally: 93.35% lines (§13) |
-| R6 | Verify that the PostgreSQL integration CI job runs successfully with no skipped tests. | open |
+| R6 | Verify that the PostgreSQL integration CI job runs successfully with no skipped tests. | met: `postgres-rulesets` (`--fail-on-skipped`) passed on PRs #22 and #21 (§15) |
 | R7 | Investigate and document the five test warnings (three script test files). | addressed in release A (§11) |
 | R8 | Validate administrative session isolation, CSRF, MFA and RBAC through the production-equivalent request path. | covered by tests of the simulated edge path; real CloudFront path pending |
 | R9 | Document secure first-administrator provisioning compatible with AWS Lambda. | implemented and documented (§13) |
@@ -350,3 +350,9 @@ GitHub CLI is not authenticated here (`gh auth status`), and CI runs only on pul
 **Real results:** `docker compose up -d --build` exit 0, container healthy; portfolio smoke 12/12 (public pages, SEO files, admin shell, cookie isolation, 401/403/404/419 as JSON, MFA enrolment, RBAC, player/admin independence, logout); `e2e-smoke.mjs` 27/27; API PHPUnit 786 OK with the new Compose environment; Vitest 33/33. Browser run: password, MFA enrolment, recovery codes, dashboard, rules history, sign out, public home page.
 
 **Not verified:** draft editing and publication in the browser; a run with `ADMIN_ORIGIN_SECRET` set through Nginx; second sign-in with an existing authenticator in the browser. Throwaway `e2e-*` accounts remain in the local database (administrators disabled).
+
+## 15. Pull requests and first CI run (2026-12-03)
+
+The owner opened `battle-arena-api` PR #22 (release A, `d9ee2b8`) and PR #21 (`feat/admin-auth`, `3e4d5da`: A, B, admin) and `battle-arena-infra` PR #10. Both API heads passed all 7 CI jobs (unit, feature, unit-coverage, postgres-rulesets, phpstan, pint, lambda-artifact; Pint is `continue-on-error`). Both were open and mergeable, nothing merged. This replaces the "no CI run" blocker in §11 and §13. The portfolio repository could not be read without sign-in.
+
+**Order:** O1 count, merge and deploy #22, migrate; only then merge #21. `game-rules:seed-baseline` and the first administrator are manual one-time steps.
