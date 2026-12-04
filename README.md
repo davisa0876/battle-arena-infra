@@ -108,6 +108,7 @@ flowchart LR
 | `console` | — | always, idle | Target of the per-minute schedule (~55 MB RAM, 0% CPU idle) |
 | `realtime` | — | always | WebSocket routes + fan-out |
 | `web` | 3000 | always | Static production build |
+| `76techs-portfolio` | 3002 | always | Portfolio and `/admin`; forwards `/api/admin/*` to `gateway` |
 | `postgres` | 5432 | always | Database `battle_arena` |
 | `redis` | 6379 | always | Sessions, cache, tickets, grants, presence, WebSocket registry |
 | `minio` | 9000 / 9001 | always | Avatars (`profiles/` prefix) |
@@ -197,6 +198,20 @@ node scripts/e2e-smoke.mjs
 | `battle-arena-api/.env` | `docker compose up -d api console` |
 | `battle-arena-realtime` code | `docker compose up -d --build realtime` (~20 s) |
 | `battle-arena-web` code | `docker compose up -d --build web` (production build), **or** use Vite hot reload below |
+
+### 76techs portfolio and administration
+
+`docker compose up -d --build` also builds `../76techs-portfolio` (clone it as a sibling) with its
+production command and serves it at http://localhost:3002. The administration module is at
+http://localhost:3002/admin and uses the same API, PostgreSQL, Redis and Mailpit as the game.
+
+- Only `/api/admin/*` is proxied, with its status codes and bodies unchanged; other `/api/*` paths are 404.
+- Only the `ba_admin_session` cookie is forwarded, so player and admin sessions stay independent.
+- First local administrator (prompts for a password of 14+ characters; MFA enrolment at first sign-in):
+  `docker compose exec api php artisan admin:create you@example.com`
+- Edit with hot reload, no image rebuild: `cd ../76techs-portfolio && npm run dev` (its proxy targets
+  `http://localhost:8000`). Rebuild the container with `docker compose up -d --build 76techs-portfolio`.
+- Check the container: `node scripts/portfolio-smoke.mjs`
 
 **Web hot reload (optional):** the static `web` container is what CloudFront would serve. For HMR while editing the UI, run Vite on the host against the same API (needs Node ≥ 22.12, like the web repo):
 

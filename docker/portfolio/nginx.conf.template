@@ -1,0 +1,82 @@
+# Local stand-in for the planned CloudFront distribution:
+#   /api/admin/*  -> API Gateway (no caching, status codes and bodies untouched)
+#   /admin...     -> empty application shell (the CloudFront Function admin-spa-rewrite.js)
+#   everything else -> static portfolio with prerendered pages
+
+# Origin request policy: only the admin session cookie reaches the API, never player cookies.
+map $cookie_ba_admin_session $admin_cookie {
+    ""      "";
+    default "ba_admin_session=$cookie_ba_admin_session";
+}
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+    absolute_redirect off;
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/css text/plain application/javascript application/json application/xml image/svg+xml;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location ^~ /api/admin/ {
+        # Docker DNS, resolved per request so this container starts without the gateway.
+        resolver 127.0.0.11 valid=10s;
+        set $gateway http://gateway:8100;
+        proxy_pass $gateway;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Cookie $admin_cookie;
+        # Set by the edge; whatever the browser sent is overwritten. An empty value is not sent.
+        proxy_set_header X-Origin-Verify "${ADMIN_ORIGIN_SECRET}";
+        proxy_set_header CloudFront-Viewer-Address "$remote_addr:$remote_port";
+        # AWS WAF common rule set body limit.
+        client_max_body_size 8k;
+        proxy_read_timeout 30s;
+    }
+
+    # Only the admin API is routed through this distribution.
+    location ^~ /api/ {
+        default_type application/json;
+        return 404 '{"message":"Not found."}';
+    }
+
+    location ~ ^/admin(/[^.]*)?$ {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "DENY" always;
+        try_files /admin-shell.html =404;
+    }
+
+    # Vite emits content-hashed file names under /assets.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # A missing file is a 404, not the application shell.
+    location ~ \.[A-Za-z0-9]+$ {
+        add_header Cache-Control "public, max-age=300" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Clean URLs map to the prerendered index.html objects; other routes fall back to the SPA.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "DENY" always;
+        try_files $uri $uri/index.html /index.html;
+    }
+}

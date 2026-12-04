@@ -10,12 +10,13 @@
 # Lambda + Bref: artisan / scheduler        console   (bref/php-84:3, console runtime)
 # Lambda: Node.js WebSocket transport       realtime  (public.ecr.aws/lambda/nodejs:22)
 # S3 + CloudFront: React SPA                web       (production build behind Nginx)
+# S3 + CloudFront: 76techs site and /admin  76techs-portfolio (build behind Nginx, /api/admin proxy)
 # Neon PostgreSQL                           postgres
 # Upstash Redis                             redis     (single logical DB, like Upstash)
 # Amazon S3                                 minio     (RustFS) + minio-init (bucket bootstrap)
 # Email provider                            mailpit
 #
-# Ports are unchanged: web 3000, API 8000, WebSocket ws://localhost:3001/ws.
+# Ports: portfolio 3002; unchanged: web 3000, API 8000, WebSocket ws://localhost:3001/ws.
 # Nothing here contacts AWS or any paid service.
 
 x-lambda-container: &lambda-container
@@ -47,6 +48,8 @@ x-api-source: &api-source
   - ../battle-arena-api/phpunit.xml:/var/task/phpunit.xml
   # Read by tests only (deployment definition checks).
   - ../battle-arena-api/template.yaml:/var/task/template.yaml:ro
+  - ../battle-arena-api/scripts:/var/task/scripts:ro
+  - ../battle-arena-api/.github:/var/task/.github:ro
   # Local-only conveniences (never part of a Lambda artifact): tests read .env, PHPUnit caches results.
   - ../battle-arena-api/.env:/var/task/.env:ro
   - ../battle-arena-api/.phpunit.result.cache:/var/task/.phpunit.result.cache
@@ -93,6 +96,10 @@ x-api-environment: &api-environment
   QUEUE_CONNECTION: sync
   # First origin = the SPA (used in email links); 5173 = optional Vite dev server on the host (HMR).
   FRONTEND_URL: http://localhost:${WEB_PORT:-3000},http://localhost:5173
+  # Administration (/api/admin/*): on locally, off in the deployment template. The origin secret is
+  # optional here; when set, only requests through the 76techs-portfolio edge are accepted.
+  ADMIN_ENABLED: ${ADMIN_ENABLED:-true}
+  ADMIN_ORIGIN_SECRET: ${ADMIN_ORIGIN_SECRET:-}
   SANCTUM_STATEFUL_DOMAINS: localhost:${WEB_PORT:-3000},127.0.0.1:${WEB_PORT:-3000},localhost:5173
   SESSION_DOMAIN: localhost
   SESSION_SAME_SITE: lax
@@ -377,6 +384,38 @@ services:
     ports:
       # Default localhost. Optionally set WEB_BIND_ADDRESS=0.0.0.0 to open the web UI on the LAN.
       - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:80"
+    networks:
+      - battle_arena
+    restart: unless-stopped
+
+  # S3 + CloudFront stand-in for the 76techs portfolio and its administration module. The browser
+  # calls /api/admin/* on this origin, which is forwarded to the API Gateway emulator.
+  # Frontend changes: docker compose up -d --build 76techs-portfolio (or Vite on the host, see README).
+  76techs-portfolio:
+    image: 76techs-portfolio:cdn
+    build:
+      context: ../76techs-portfolio
+      dockerfile: ../battle-arena-infra/docker/portfolio/Dockerfile
+      additional_contexts:
+        portfolio-config: ./docker/portfolio
+    environment:
+      ADMIN_ORIGIN_SECRET: ${ADMIN_ORIGIN_SECRET:-}
+    read_only: true
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    ports:
+      - "${PORTFOLIO_BIND_ADDRESS:-127.0.0.1}:${PORTFOLIO_PORT:-3002}:80"
+    depends_on:
+      gateway:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     networks:
       - battle_arena
     restart: unless-stopped
