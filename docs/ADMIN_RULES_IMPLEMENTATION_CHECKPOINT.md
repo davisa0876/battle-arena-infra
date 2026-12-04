@@ -216,15 +216,15 @@ Proposed in ADM-00 (need owner approval):
 
 | # | Requirement | Status |
 |---|---|---|
-| R1 | Prevent or securely control direct administrative API Gateway access that bypasses the CloudFront WAF. | open |
-| R2 | Validate trusted proxy configuration and reliable client IP identification without trusting spoofable headers. | open |
-| R3 | Preserve API 403 and 404 responses without SPA HTML rewriting. | open |
+| R1 | Prevent or securely control direct administrative API Gateway access that bypasses the CloudFront WAF. | implemented locally (§13); AWS verification pending |
+| R2 | Validate trusted proxy configuration and reliable client IP identification without trusting spoofable headers. | implemented locally (§13); AWS verification pending |
+| R3 | Preserve API 403 and 404 responses without SPA HTML rewriting. | edge function and plan ready; distribution error pages unverified (release blocker) |
 | R4 | Keep `ADMIN_ENABLED` disabled in production until explicitly approved by the owner. | standing |
-| R5 | Verify the existing 92% Domain+Application coverage requirement. | open |
+| R5 | Verify the existing 92% Domain+Application coverage requirement. | met locally: 93.35% lines (§13) |
 | R6 | Verify that the PostgreSQL integration CI job runs successfully with no skipped tests. | open |
-| R7 | Investigate and document the five test warnings (three script test files). | open |
-| R8 | Validate administrative session isolation, CSRF, MFA and RBAC through the production-equivalent request path. | open |
-| R9 | Document secure first-administrator provisioning compatible with AWS Lambda. | open |
+| R7 | Investigate and document the five test warnings (three script test files). | addressed in release A (§11) |
+| R8 | Validate administrative session isolation, CSRF, MFA and RBAC through the production-equivalent request path. | covered by tests of the simulated edge path; real CloudFront path pending |
+| R9 | Document secure first-administrator provisioning compatible with AWS Lambda. | implemented and documented (§13) |
 
 ### ADM-08 — Staged release (explicit deploy approval only)
 - Schema → backend (admin gated) → static frontend → read-only admin smoke → controlled publish smoke if approved. Player smoke at each step.
@@ -326,3 +326,18 @@ GitHub CLI is not authenticated here (`gh auth status`), and CI runs only on pul
 - No browser/manual run of the admin UI against the local API yet.
 - No CI run (see §11). O1 production chart count still blocked (no credentials).
 - Deploy order unchanged: Release A, then Release B.
+
+## 13. ADM-07 — production readiness, local work (2026-12-03)
+
+**Status:** local work done; nothing applied to AWS, merged or deployed. This replaces the ADM-07 "not done" line in §12.
+
+**Decisions:** admin requests in production need a 32+ character `X-Origin-Verify` secret added by CloudFront, otherwise 404; `CloudFront-Viewer-Address` is trusted only after that check and `X-Forwarded-For` is never read; the first super admin is bootstrapped with `admin:create --password-hash` (bcrypt, empty installation only) so no clear-text password reaches AWS; `AdminEnabled` template parameter defaults to `false`; `/admin` navigation is served by `admin-shell.html` through a CloudFront Function on the static behaviour.
+
+**Commits (pushed, no PR):** API `feat/admin-auth` `3e4d5da`; portfolio `feat/admin-platform` `d334135` (shell, duplicated prerender assertion removed); infra: `cloudfront/admin-spa-rewrite.js` + test, routing plan with controls and release runbook.
+
+**Real results:** API PHPUnit 786 tests OK (console container; import order fixed afterwards); PHPStan no errors; Pint clean on `app/Providers` after the fix, other touched paths clean before it. Domain+Application line coverage 93.35% (5541/5936), same config as the CI gate, throwaway PCOV container without network; that run reported 786 tests with 1 skipped (not identified). Portfolio build prerenders 22 pages, Vitest 33/33. CloudFront function `node --test` 2/2. PostgreSQL suite not rerun (no schema change); SAM template not validated with `sam validate`.
+
+**Blockers / prerequisites for release (owner):** open PRs (API release A, then B, then admin) to obtain CI including the PostgreSQL job (R6); O1 production chart count; verify CloudFront plan limits, distribution error pages and any existing viewer-request function; create the SSM origin secret; add the two parameter overrides to `deploy-aws.yml` in the enabling release; manual browser run of the admin UI against the local API; direct Claude Code ADM-01 check.
+
+**Next actions:** owner opens the PRs; then ADM-08 following the runbook in `ADMIN_CLOUDFRONT_ROUTING_PLAN.md` §7.
+
