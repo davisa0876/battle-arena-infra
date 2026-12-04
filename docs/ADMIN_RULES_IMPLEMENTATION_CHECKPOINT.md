@@ -370,3 +370,14 @@ The owner merged `battle-arena-api` PR #21 (release A, B and admin together; #22
 ## 18. Admin enablement preparation (2026-12-04 UTC)
 
 Owner asked for all enablement steps. Done: `battle-arena-api` PR #23 (deploy validator accepts the optional admin parameters; local script/config tests 41 passed) and `76tech` PR #17 as **draft** (do not merge before routing). Neither merged. Not done: CloudFront inspection and routing, SSM secret, repository variable, first production administrator, enabling admin. This machine has no AWS credentials (`aws sts` reports none).
+
+## 19. Manual production configuration (2026-12-04)
+
+**Decision (owner):** no direct AWS access for Claude Code. The owner performs AWS and GitHub-settings changes; Claude Code keeps code, tests, workflows, pull requests and documentation, requests no credentials or secrets, merges and deploys nothing without explicit approval. `AdminEnabled` stays `false` until all prerequisites are verified.
+
+**Procedure:** `ADMIN_PRODUCTION_MANUAL_SETUP.md` (11 steps: navigation, values, security, cost, validation, rollback). It replaces the runbook in the routing plan.
+
+**Fix:** the earlier runbook passed the bcrypt hash unquoted; the Bref console runs commands through a shell. Verified locally: single-quoted hash preserved, unquoted corrupted. The local hashing command was verified with a dummy value (bcrypt, cost 12); the PowerShell `Read-Host` form itself was not run (interactive).
+
+**State:** PR #23 open, all 7 CI checks passed. PR #17 draft. No AWS change made. **Current step: 1 (read-only CloudFront inspection), waiting for the owner's notes.**
+

@@ -92,24 +92,9 @@ Limitation: anyone who learns the origin secret can bypass the WAF and choose th
 authentication, MFA, CSRF and account-keyed throttling still apply. Rotation: update CloudFront and
 SSM, then force new Lambda environments; admin requests fail closed in between.
 
-### Release runbook (ADM-08, each step needs owner approval)
+### Release runbook (ADM-08)
 
-1. Verify §4 and the plan limits. Deploy API releases A then B first (checkpoint §11).
-2. Create the SSM SecureString with a random 48+ character value.
-3. Deploy the API with `AdminOriginSecretParameterName` set and `AdminEnabled=false`; run the migrations.
-4. Bootstrap the first administrator. On the operator machine, hash a password of 14+ characters
-   without putting it in an argument or shell history (bcrypt, cost 12):
-   `docker compose run --rm --no-deps api php -r '$p = trim((string) fgets(STDIN)); echo password_hash($p, PASSWORD_BCRYPT, ["cost" => 12]), PHP_EOL;'`
-   Then invoke the console function with `admin:create <email> --password-hash=<hash>`.
-   The hash may appear in invocation logs; use a unique random password. The command refuses to run
-   once any administrator exists.
-5. Add the CloudFront origin, header, behaviour, policy and function; publish the portfolio.
-6. Deploy with `AdminEnabled=true`, sign in at once to enrol MFA, store the recovery codes offline.
-7. Run §8.
-
-`deploy-aws.yml` passes parameters from the repository variable `AWS_API_SAM_PARAMETER_OVERRIDES`.
-After battle-arena-api PR #23 the validator accepts `AdminOriginSecretParameterName=/...` and
-`AdminEnabled=true|false` there (`true` requires the secret name).
+The owner performs it manually: `ADMIN_PRODUCTION_MANUAL_SETUP.md` (the only current procedure).
 
 ## 8. Verification after applying (owner-approved release only)
 
