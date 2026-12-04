@@ -356,3 +356,7 @@ GitHub CLI is not authenticated here (`gh auth status`), and CI runs only on pul
 The owner opened `battle-arena-api` PR #22 (release A, `d9ee2b8`) and PR #21 (`feat/admin-auth`, `3e4d5da`: A, B, admin) and `battle-arena-infra` PR #10. Both API heads passed all 7 CI jobs (unit, feature, unit-coverage, postgres-rulesets, phpstan, pint, lambda-artifact; Pint is `continue-on-error`). Both were open and mergeable, nothing merged. This replaces the "no CI run" blocker in §11 and §13. The portfolio repository could not be read without sign-in.
 
 **Order:** O1 count, merge and deploy #22, migrate; only then merge #21. `game-rules:seed-baseline` and the first administrator are manual one-time steps.
+
+## 16. O1 resolved — production type chart count (2026-12-03)
+
+Result reported by the owner from the read-only query in §11: `pve-0.1` 120 rows, `pve-0.2` 120 rows. O1 no longer blocks release A (replaces the O1 blocker in §11, §12, §13). The release A migration is expected to seal `pve-0.1` 120, `pve-0.2` 120 and `neutral` 0. Row counts only; chart contents were not compared.
